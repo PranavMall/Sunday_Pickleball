@@ -2,6 +2,8 @@
 // lives here. IDs are STABLE STRINGS (never array positions). Session A holds
 // currencies, start values and the 12 Career match IDs; Sessions B/C extend it.
 
+import { rc } from "../services/remoteConfig";
+
 export const SCHEMA_VERSION = 1;
 export const META_STORAGE_KEY = "pb.meta"; // one JSON document
 
@@ -54,7 +56,12 @@ export const QUICK_PLAY_COURT: CourtId = "bandra_garden";
 
 // Quick Play pays Coins only (doubles and 1v1, every level), for the first
 // dailyCap matches of each local day; after that it is free play (no Coins).
-export const QUICK_PLAY_REWARDS = { winCoins: 40, lossCoins: 20, dailyCap: 7 } as const;
+// Values come from Remote Config (defaults = 40 / 20 / 7).
+export const QUICK_PLAY_REWARDS = {
+  get winCoins() { return rc.get("quick_win_coins"); },
+  get lossCoins() { return rc.get("quick_loss_coins"); },
+  get dailyCap() { return rc.get("quick_daily_cap"); },
+};
 
 // Chemistry: 0–100, stored in HALF points (0.5 steps), displayed rounded down.
 // Every 25 is a heart (hearts are never lost).
@@ -98,7 +105,8 @@ export const CAREER_CITY_LABEL = "Mumbai Gully";
 export const CIRCUIT_NAME = "Maharashtra Circuit";
 export const NEXT_CIRCUIT_NAME = "South Circuit";
 // Rally pressure on the human too (long rallies can end with your own miss).
-export const HUMAN_PRESSURE_MATCHES: readonly string[] = ["mumbai.district.10", "mumbai.district.11", "mumbai.district.12"];
+// Remote Config human_pressure_matches (default Matches 10–12).
+export const humanPressureMatches = (): readonly string[] => rc.list("human_pressure_matches");
 
 type AiDiff = "ROOKIE" | "CLUB" | "PRO";
 type AiPers = "DEFENSIVE" | "AGGRESSIVE" | "KITCHEN" | "TACTICAL";
@@ -167,8 +175,8 @@ export function careerMatch(id: string | undefined): CareerMatchDef {
 // rival's first defeat and each milestone (by first-clear WIN count) pay once.
 // Replays of a cleared match pay replay Coins only (+ normal partner progress).
 export const CAREER_REWARDS = {
-  win: { coins: 100, fans: 20 },
-  loss: { coins: 35, fans: 0 },
+  win: { get coins() { return rc.get("career_win_coins"); }, get fans() { return rc.get("career_win_fans"); } },
+  loss: { get coins() { return rc.get("career_loss_coins"); }, fans: 0 },
   namedRival: { coins: 100, fans: 25 },
   replay: { winCoins: 40, lossCoins: 14 },
   milestones: [

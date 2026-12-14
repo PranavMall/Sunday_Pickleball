@@ -233,6 +233,7 @@ ok(JSON.stringify(rosterStatus(matz(1200, { signable: true }), "matz")) === JSON
   const path = require("path") as typeof import("path");
   const root = path.resolve(__dirname, "../../..");
   const { analytics } = require("../services/analytics");
+  analytics.init(true); // app start with Usage data on
   const { gameEvents } = require("../meta/events");
   const { tutorialEvents } = require("../meta/tutorial");
   const got: { n: string; p: Record<string, unknown> }[] = [];
@@ -277,13 +278,13 @@ ok(JSON.stringify(rosterStatus(matz(1200, { signable: true }), "matz")) === JSON
   ok(eas.build.development.env.EXPO_PUBLIC_BUILD_TYPE === "internal" && eas.build.preview.env.EXPO_PUBLIC_BUILD_TYPE === "internal" && eas.build.production.env.EXPO_PUBLIC_BUILD_TYPE === "store", "R11: build_type per profile");
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   const rnfb = Object.entries(pkg.dependencies).filter(([k]) => k.startsWith("@react-native-firebase/"));
-  ok(rnfb.length === 3 && new Set(rnfb.map(([, v]) => v)).size === 1 && /^\d+\.\d+\.\d+$/.test(String(rnfb[0][1])) && String(rnfb[0][1]).startsWith("27."), "R11: @react-native-firebase/* on one exact v27 version");
+  ok(rnfb.length === 4 && new Set(rnfb.map(([, v]) => v)).size === 1 && /^\d+\.\d+\.\d+$/.test(String(rnfb[0][1])) && String(rnfb[0][1]).startsWith("27."), "R11+R12: @react-native-firebase/* (4, with remote-config) on one exact v27 version");
   ok(!!pkg.dependencies["expo-dev-client"] && !!pkg.dependencies["react-native-purchases"] && pkg.dependencies.expo.startsWith("57."), "R11: dev client + RevenueCat, still SDK 57");
 }
 
 // Release 11 Part C: rally pressure (Matches 10–12) + "It's to 15" pill.
 {
-  const { HUMAN_PRESSURE_MATCHES } = require("../meta/economyConfig");
+  const HUMAN_PRESSURE_MATCHES = require("../meta/economyConfig").humanPressureMatches();
   const { To15Pill } = require("../meta/to15");
   function play(sim: GameSimulation, style: string, n: number) {
     if (sim.humanSmashWindow()) return sim.submitSwipe({ dx: 20, dy: -150, power: 0.7, tap: false, speed: 1600 });
@@ -350,6 +351,24 @@ ok(JSON.stringify(rosterStatus(matz(1200, { signable: true }), "matz")) === JSON
   ok(w.map((x: any) => `${x.label}:${x.state}`).join() === "MON:won,TUE:won,WED:missed,THU:won,FRI:today,SAT:future,SUN:future" && w[4].date === 20, "R11: week strip won / missed / today / future");
   ok(weekStrip(now, ["2026-11-20"])[4].state === "won", "R11: today won → ✓");
   ok(timeLeftText(now) === "6h 12m left", "R11: time left until local midnight");
+}
+
+// Release 12 Part A: version, build config, packages, Skia web loader.
+{
+  const fs = require("fs") as typeof import("fs");
+  const path = require("path") as typeof import("path");
+  const root = path.resolve(__dirname, "../../..");
+  const read = (f: string) => JSON.parse(fs.readFileSync(path.join(root, f), "utf8"));
+  ok(read("app.json").expo.version === "0.12.0", "R12: app.json version 0.12.0");
+  ok(read("eas.json").build.preview.autoIncrement === true, "R12: eas.json preview autoIncrement");
+  ok(read("firebase.json")["react-native"].analytics_auto_collection_enabled === false, "R12: firebase.json turns auto-collection off");
+  ok(!fs.existsSync(path.join(root, "package-lock.json")), "R12: package-lock.json gone");
+  const pkg = read("package.json").dependencies as Record<string, string>;
+  const fb = Object.keys(pkg).filter((k) => k.startsWith("@react-native-firebase/"));
+  ok(fb.length >= 4 && fb.includes("@react-native-firebase/remote-config") && new Set(fb.map((k) => pkg[k])).size === 1, "R12: every @react-native-firebase/* version identical " + fb.map((k) => pkg[k]).join());
+  const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e: any) => (["node_modules", "__tests__"].includes(e.name) ? [] : e.isDirectory() ? walk(path.join(d, e.name)) : /\.(tsx?|jsx?)$/.test(e.name) ? [path.join(d, e.name)] : []));
+  const loaders = [...walk(path.join(root, "src")), ...walk(path.join(root, "app"))].filter((f) => fs.readFileSync(f, "utf8").includes("react-native-skia/lib/module/web"));
+  ok(loaders.length === 1 && loaders[0].endsWith("CourtRenderer.web.tsx"), "R12: only CourtRenderer.web.tsx imports the Skia web loader " + loaders.join());
 }
 
 export function report() {

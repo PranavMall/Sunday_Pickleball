@@ -44,4 +44,5 @@ function load<T>(get: () => T): T | null {
 // Static require strings so Metro bundles them; only evaluated in native builds.
 export const loadFirebaseAnalytics = () => load(() => require("@react-native-firebase/analytics"));
 export const loadCrashlytics = () => load(() => require("@react-native-firebase/crashlytics"));
+export const loadRemoteConfig = () => load(() => require("@react-native-firebase/remote-config"));
 export const loadPurchases = () => load(() => require("react-native-purchases"));

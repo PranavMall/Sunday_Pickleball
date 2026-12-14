@@ -41,7 +41,10 @@ import {
 } from "./economyConfig";
 import { capLevel, growthCap, levelView } from "./levels";
 
-export const DAILY_REWARD_COINS = 80;
+import { rc } from "../services/remoteConfig";
+
+// Daily first-win reward (Remote Config daily_win_coins, default 80).
+export const dailyWinCoins = () => rc.get("daily_win_coins");
 export const DAILY_WINS_KEEP = 14;
 
 export interface StorageAdapter {
@@ -641,7 +644,7 @@ export class MetaStore {
       const day = m.dailyDay ?? dayKeyOf(now);
       const w = d.dailyChallenge.wins;
       if (m.won && !w.includes(day)) {
-        coinsLine("coins", DAILY_REWARD_COINS, "", "Daily");
+        coinsLine("coins", dailyWinCoins(), "", "Daily");
         w.push(day);
         w.sort();
         if (w.length > DAILY_WINS_KEEP) w.splice(0, w.length - DAILY_WINS_KEEP);

@@ -5,20 +5,23 @@
 import { analytics, crashReporting } from "./analytics";
 import { BUILD_TYPE, isNativeBuild } from "./native";
 import { initPurchases } from "./purchases";
+import { rc } from "./remoteConfig";
 
 declare const require: (id: string) => any;
 const CHECK_KEY = "pb.crashlyticsCheck";
 
 let started = false;
 
-export function initServices(usageData: boolean) {
-  if (started) return;
+// Resolves when Remote Config has activated last launch's values (≤ 1.5 s).
+export function initServices(usageData: boolean): Promise<void> {
+  if (started) return Promise.resolve();
   started = true;
   analytics.init(usageData);
   crashReporting.setAttribute("build_type", BUILD_TYPE);
   installGlobalHandler();
   initPurchases();
   if (isNativeBuild() && BUILD_TYPE === "internal") crashlyticsCheckOnce();
+  return Promise.race([rc.init(), new Promise<void>((r) => setTimeout(r, 1500))]);
 }
 
 function installGlobalHandler() {

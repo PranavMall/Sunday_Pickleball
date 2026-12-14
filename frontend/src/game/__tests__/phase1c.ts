@@ -10,6 +10,7 @@ import { SheetCache } from "../render/sheetCache";
 import { buildSetup, careerSetup, quickPlaySetup } from "../meta/matchSetup";
 import { LESSON_IDS, TutorialRun, showMatch1Prompt, showTutorialCard, tutorialEvents } from "../meta/tutorial";
 import { analytics } from "../services/analytics";
+analytics.init(true); // app start with Usage data on
 
 let pass = 0;
 let fail = 0;

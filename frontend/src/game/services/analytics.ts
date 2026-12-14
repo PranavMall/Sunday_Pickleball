@@ -50,9 +50,13 @@ export function cleanParams(props?: Props): Record<string, string | number> {
   return out;
 }
 
-class Analytics {
+// Starts DISABLED and BUFFERING: nothing (not even the first screen view)
+// reaches Firebase until the save is read and init(usageData) decides.
+export class Analytics {
   private deepTelemetry = false;
-  private enabled = true;
+  private enabled = false;
+  private decided = false;
+  private pending: { kind: "event" | "screen"; name: string; props?: Props }[] = [];
   private buffer: { event: string; props?: Props; t: number }[] = [];
   private forwarder: AnalyticsForwarder | null | undefined = undefined;
 
@@ -66,15 +70,29 @@ class Analytics {
   }
 
   // Start-up: collection follows Settings → Usage data; build_type user property.
+  // On: enable collection, then flush what was buffered since app start. Off: drop it.
   init(usageData: boolean) {
+    if (this.decided) return;
+    this.decided = true;
     this.enabled = usageData;
     const f = this.fw();
-    f?.setEnabled(usageData);
+    const queued = this.pending;
+    this.pending = [];
+    if (!usageData) {
+      f?.setEnabled(false);
+      return;
+    }
+    f?.setEnabled(true);
     f?.setUserProperty("build_type", BUILD_TYPE);
+    for (const q of queued) {
+      if (q.kind === "screen") this.screen(q.name);
+      else this.track(q.name, q.props);
+    }
   }
 
   // The Usage data toggle. Turning it off sends usage_data { on: 0 } first.
   setEnabled(on: boolean) {
+    if (!this.decided) return this.init(on);
     if (on === this.enabled) return;
     if (!on) {
       this.track("usage_data", { on: 0 });
@@ -95,6 +113,10 @@ class Analytics {
   }
 
   track(event: string, props?: Props) {
+    if (!this.decided) {
+      if (this.pending.length < 200) this.pending.push({ kind: "event", name: event, props });
+      return;
+    }
     if (!this.enabled) return;
     this.buffer.push({ event, props, t: Date.now() });
     if (this.buffer.length > 200) this.buffer.splice(0, this.buffer.length - 200);
@@ -103,6 +125,10 @@ class Analytics {
   }
 
   screen(name: string) {
+    if (!this.decided) {
+      if (this.pending.length < 200) this.pending.push({ kind: "screen", name });
+      return;
+    }
     if (!this.enabled) return;
     this.fw()?.logScreenView(name);
   }

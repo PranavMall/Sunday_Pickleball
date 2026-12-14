@@ -1,9 +1,9 @@
 // DAILY CHALLENGE (Release 11 Part D): one twist per local day (by weekday),
 // rivals from your next uncleared Career match. Pure logic + the match setup.
 import { buildMatchConfig } from "../config/matchConfig";
-import { CAREER_MATCH_IDS, HUMAN_PRESSURE_MATCHES, QUICK_PLAY_COURT, careerMatch, type CareerMatchDef } from "./economyConfig";
+import { CAREER_MATCH_IDS, humanPressureMatches, QUICK_PLAY_COURT, careerMatch, type CareerMatchDef } from "./economyConfig";
 import { dayKeyOf } from "./metaStore";
-export { DAILY_REWARD_COINS, DAILY_WINS_KEEP } from "./metaStore";
+export { dailyWinCoins, DAILY_WINS_KEEP } from "./metaStore";
 import { careerLooksOf, nearTeam, partnerOf, type MatchSetup } from "./matchSetup";
 import type { RuleModifiers, StartingScore } from "../config/matchConfig";
 
@@ -91,7 +91,7 @@ export function dailySetup(dayKey: string, cleared: string[], partnerId: string,
       : { controllers: ["AI", "AI"], difficulties: [...m.ai], personalities: [...m.personalities], names: [`${DAILY_TEAM} 1`, `${DAILY_TEAM} 2`] },
     ...(tw.startingScore ? { startingScore: { ...tw.startingScore } } : {}),
     ...(tw.ruleModifiers ? { ruleModifiers: { ...tw.ruleModifiers } } : {}),
-    ...(HUMAN_PRESSURE_MATCHES.includes(m.id) ? { humanRallyPressure: true } : {}),
+    ...(humanPressureMatches().includes(m.id) ? { humanRallyPressure: true } : {}),
   });
   return { mode: "daily", config, rivalCode: DAILY_CODE, rivalName: DAILY_TEAM, label: `daily.${dayKey}`, partnerId: partnerOf(partnerId).id, rivalLooks: tw.singles ? [looks[0]] : looks, twist: { name: tw.name, line: tw.line, short: tw.short }, dailyDay: dayKey };
 }
