@@ -371,6 +371,31 @@ ok(JSON.stringify(rosterStatus(matz(1200, { signable: true }), "matz")) === JSON
   ok(loaders.length === 1 && loaders[0].endsWith("CourtRenderer.web.tsx"), "R12: only CourtRenderer.web.tsx imports the Skia web loader " + loaders.join());
 }
 
+// Release 12 Part B: bodies, skins, shirts, recolour, countries.
+{
+  const eq = (a: unknown, b: unknown, m: string) => ok(JSON.stringify(a) === JSON.stringify(b), `${m} (got ${JSON.stringify(a)})`);
+  const L = require("../meta/playerLook");
+  const C = require("../meta/countries");
+  eq(L.PLAYER_BODIES.map((b: any) => `${b.id}:${b.skins.join("/")}`), ["man1:fair/wheatish/dark", "woman1:fair/medium/dark", "man2:fair/wheatish/medium", "woman2:wheatish/medium/dark"], "R12: skins per body exactly as listed");
+  const rivalSkin: Record<string, string> = { man1: "medium", woman1: "wheatish", man2: "dark", woman2: "fair" };
+  ok(L.PLAYER_BODIES.every((b: any) => !b.skins.includes(rivalSkin[b.id])), "R12: the rival version's skin is never offered");
+  eq(L.SHIRT_COLORS.map((c: any) => `${c.id}${c.hex}`), ["blue#2F6FDE", "red#D9483B", "teal#1FA39A", "orange#F28C28", "purple#7B4FC9", "yellow#F2C230", "green#2E9E4F", "black#2B2B2B"], "R12: 8 shirt colours in order");
+  const px = [0xe0, 0x21, 0x8a, 255, 0x00, 0xb7, 0xeb, 255, 0xa6, 0xe2, 0x2e, 255, 0x12, 0x34, 0x56, 255, 0xe1, 0x22, 0x8b, 255, 0xe0, 0x21, 0x8a, 0];
+  const out = Array.from(L.recolorPixels(px, { shirt: "#2F6FDE", shorts: "#1F2F4A", paddle: "#F3E6C8" }));
+  eq(out, [0x2f, 0x6f, 0xde, 255, 0x1f, 0x2f, 0x4a, 255, 0xf3, 0xe6, 0xc8, 255, 0x12, 0x34, 0x56, 255, 0x2f, 0x6f, 0xde, 255, 0xe0, 0x21, 0x8a, 0], "R12: recolorKeys maps each key to its target, leaves a non-key colour (and transparent pixels) unchanged");
+  const fs = require("fs") as typeof import("fs");
+  const path = require("path") as typeof import("path");
+  const rec = fs.readFileSync(path.resolve(__dirname, "../render/recolor.ts"), "utf8");
+  ok(rec.includes("KEY_COLORS.shirt") && rec.includes("KEY_TOLERANCE") && L.KEY_TOLERANCE === 0.02 && L.KEY_COLORS.shirt === "#E0218A" && L.KEY_COLORS.shorts === "#00B7EB" && L.KEY_COLORS.paddle === "#A6E22E", "R12: the shader uses the same key colours + 0.02 tolerance");
+  const codes = C.COUNTRIES.map((c: any) => c.code);
+  ok(C.COUNTRIES.length >= 249 && new Set(codes).size === codes.length && codes.includes("IN") && codes.includes("AE"), "R12: ≥ 249 countries, unique codes, IN and AE");
+  ok(C.flagOf("IN") === "🇮🇳" && C.searchCountries("emir")[0].code === "AE" && C.searchCountries("in").some((c: any) => c.code === "IN"), "R12: flag of IN is 🇮🇳; search by name or code");
+  const imgs = path.resolve(__dirname, "../../../assets/images");
+  ok(L.LOOK_KEYS.every((k: string) => ["player_", "chip_", "portrait_player_"].every((p) => fs.existsSync(path.join(imgs, `${p}${k}.png`)))), "R12: every body × skin has a sheet, chip and portrait");
+  const bar = fs.readFileSync(path.resolve(__dirname, "../../ui/DestinationBar.tsx"), "utf8");
+  ok(bar.includes('"/choose-player?from=locker"') && !bar.includes("coming soon"), "R12: the Locker tab is active (opens Your player)");
+}
+
 export function report() {
   console.log(`=== PHASE 1B RESULT: ${pass} passed, ${fail} failed ===`);
   if (fail) process.exitCode = 1;

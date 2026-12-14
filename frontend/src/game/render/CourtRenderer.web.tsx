@@ -4,6 +4,20 @@ import { Text } from "@/src/ui/Text";
 
 import type { CourtRendererProps } from "./CourtRenderer";
 
+// CanvasKit loads once per page (the court and the UI's KeyArt share it).
+let skiaWeb: Promise<void> | null = null;
+export function ensureSkiaWeb(): Promise<void> {
+  if (!skiaWeb) {
+    skiaWeb = import("@shopify/react-native-skia/lib/module/web").then((web) =>
+      web.LoadSkiaWeb({ locateFile: (file: string) => `https://cdn.jsdelivr.net/npm/canvaskit-wasm@0.41.0/bin/full/${file}` }),
+    );
+    skiaWeb.catch(() => {
+      skiaWeb = null;
+    });
+  }
+  return skiaWeb;
+}
+
 // BROWSER court (Emergent preview / web beta): the CanvasKit WASM must load
 // first, so the canvas module mounts only once Skia is initialised. This is the
 // ONLY file that imports the Skia web loader; phones use CourtRenderer.tsx.
@@ -14,11 +28,7 @@ export function CourtRenderer(props: CourtRendererProps) {
     let alive = true;
     (async () => {
       try {
-        const web = await import("@shopify/react-native-skia/lib/module/web");
-        await web.LoadSkiaWeb({
-          locateFile: (file: string) =>
-            `https://cdn.jsdelivr.net/npm/canvaskit-wasm@0.41.0/bin/full/${file}`,
-        });
+        await ensureSkiaWeb();
         const mod = await import("./GameCanvas");
         if (alive) setComp(() => mod.GameCanvas);
       } catch (e) {

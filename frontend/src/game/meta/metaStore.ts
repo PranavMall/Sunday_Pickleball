@@ -40,6 +40,9 @@ import {
   type Currency,
 } from "./economyConfig";
 import { capLevel, growthCap, levelView } from "./levels";
+import { isCountryCode } from "./countries";
+import { DEFAULT_BODY, DEFAULT_SHIRT, DEFAULT_SKIN, sanitisePlayer, type PlayerLook } from "./playerLook";
+import { deviceRegion } from "../services/locale";
 
 import { rc } from "../services/remoteConfig";
 
@@ -97,6 +100,7 @@ export interface SaveDoc {
   settings: { haptics: boolean; usageData: boolean };
   tutorial: { done: boolean; hidden: boolean; steps: string[]; doneAt?: number; careerPrompted: boolean };
   dailyChallenge: { wins: string[] }; // Daily challenge: local dates won (last 14)
+  player: PlayerLook; // R12: your body / skin / shirt / country (chosen once on the picker)
   rewardIds: string[]; // every applied rewardId (idempotency)
   ledger: LedgerEntry[]; // recent history (LEDGER_KEEP)
 }
@@ -171,6 +175,8 @@ export function pairingKey(partnerId: string): string {
   return `player+${partnerId}`;
 }
 
+const region = () => deviceRegion();
+
 export function freshSave(now: number, rand: () => number = Math.random): SaveDoc {
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -198,6 +204,7 @@ export function freshSave(now: number, rand: () => number = Math.random): SaveDo
     settings: { haptics: true, usageData: true },
     tutorial: { done: false, hidden: false, steps: [], careerPrompted: false },
     dailyChallenge: { wins: [] },
+    player: { body: DEFAULT_BODY, skin: DEFAULT_SKIN, shirt: DEFAULT_SHIRT, country: isCountryCode(region()) ? region() : "IN", joinedAt: dayKeyOf(now), chosen: false },
     rewardIds: [],
     ledger: [],
   };
@@ -276,6 +283,7 @@ export function sanitiseSave(raw: unknown, now: number, rand: () => number = Mat
     inboxRead: strArr(r.inboxRead),
     settings: { haptics: !(r.settings && typeof r.settings === "object" && r.settings.haptics === false), usageData: !(r.settings && typeof r.settings === "object" && r.settings.usageData === false) },
     tutorial: tutorialOf(r.tutorial),
+    player: sanitisePlayer(r.player, base.player, isCountryCode),
     dailyChallenge: { wins: strArr(r.dailyChallenge?.wins).filter((k: string) => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort().slice(-14) },
     rewardIds: strArr(r.rewardIds),
     ledger: Array.isArray(r.ledger) ? r.ledger.slice(-LEDGER_KEEP) : [],
@@ -368,6 +376,13 @@ export class MetaStore {
     d.settings.usageData = on;
     this.save();
     return true;
+  }
+
+  // The picker's LET'S PLAY / SAVE (the only write of the player look).
+  setPlayer(look: Pick<PlayerLook, "body" | "skin" | "shirt" | "country">): void {
+    const d = this.doc as SaveDoc;
+    d.player = sanitisePlayer({ ...d.player, ...look, chosen: true }, d.player, isCountryCode);
+    this.save();
   }
 
   // Settings → Vibration (never written during a rally).

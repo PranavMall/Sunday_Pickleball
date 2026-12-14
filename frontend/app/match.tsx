@@ -38,6 +38,7 @@ import { KB_SIZE, KitchenButton, LobButton, SmashButton } from "@/src/ui/Tactica
 import { To15Pill } from "@/src/game/meta/to15";
 import { LESSON_IDS, SMASH_ARMED_LINE, SMASH_FREEZE_LINE, TutorialRun, tutorialEvents, type LessonId, type TutorialFrom } from "@/src/game/meta/tutorial";
 import { TutorialLayer } from "@/src/ui/TutorialLayer";
+import { humanLookOf } from "@/src/game/meta/playerLook";
 import { TutorialFinish } from "@/src/ui/TutorialFinish";
 
 // END SEQUENCE (END_SEQ_S, spriteAnim): render-only time between game over and
@@ -226,9 +227,11 @@ export default function Match() {
   const spriteAnim = useMemo(() => new NearSpriteAnimator(), [sim]);
   const farAnim = useMemo(() => new FarSpriteAnimator(), [sim]);
   const [spritesOn, setSpritesOn] = useState(true); // DEV A/B switch (pause menu)
+  // R12: you are your chosen body in your shirt colour (read once per match).
+  const humanLook = useMemo(() => humanLookOf(meta.loaded ? meta.doc.player : null), [sim]);
   const spriteProps = useMemo(
-    () => ({ anim: spriteAnim, farAnim, partnerId: match.setup.partnerId, rivalLooks: match.setup.rivalLooks, humanSlot, on: spritesOn }),
-    [spriteAnim, farAnim, match.setup.partnerId, match.setup.rivalLooks, humanSlot, spritesOn],
+    () => ({ anim: spriteAnim, farAnim, partnerId: match.setup.partnerId, rivalLooks: match.setup.rivalLooks, humanSlot, on: spritesOn, playerLook: humanLook }),
+    [spriteAnim, farAnim, match.setup.partnerId, match.setup.rivalLooks, humanSlot, spritesOn, humanLook],
   );
   const projector = useMemo(() => {
     perf.current.projBuilds++;

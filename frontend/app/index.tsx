@@ -3,23 +3,23 @@
 // mode row (Quick Play · Training).
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Text } from "@/src/ui/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn } from "react-native-reanimated";
 
 import { Fullscreen } from "@/src/components/fullscreen";
-import { IdentityEditor } from "@/src/components/identity-editor";
-import { meta } from "@/src/game/meta";
+import { initMeta, meta } from "@/src/game/meta";
+import { pickerOpenMode } from "@/src/game/meta/playerLook";
 import { COURT_NAMES, PLAYER_BADGE_COLOR, STAGE_NAMES } from "@/src/game/meta/economyConfig";
 import { homeCareerView, homeThirdTile, trainingTileText } from "@/src/game/meta/home";
 import { timeLeftText, wonToday } from "@/src/game/meta/daily";
 import { hasUnread } from "@/src/game/meta/inbox";
 import { partnerOf } from "@/src/game/meta/matchSetup";
 import { TROPHY_BY_STAGE } from "@/src/game/render/sprites";
-import { hasIdentity, migrateLegacyTeamName, saveIdentity, skipIdentity } from "@/src/game/services/profile";
+import { hasIdentity, migrateLegacyTeamName } from "@/src/game/services/profile";
 import { startTutorial, useCareerPlay } from "@/src/ui/careerNav";
 import { showTutorialCard, tutorialEvents, type TutorialFrom } from "@/src/game/meta/tutorial";
 import { TutorialOffer } from "@/src/ui/TutorialOffer";
@@ -34,10 +34,10 @@ const ART_QP = require("@/assets/images/art_quickplay.webp");
 export default function Home() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
+  const params = useLocalSearchParams<{ welcome?: string }>();
   const small = height < 700;
   const { save, identity, refresh } = useSave();
-  const [promptOpen, setPromptOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [welcome, setWelcome] = useState(false);
   const { play, prompt } = useCareerPlay(save, refresh);
@@ -45,29 +45,20 @@ export default function Home() {
   useEffect(() => {
     (async () => {
       await migrateLegacyTeamName();
-      if (!(await hasIdentity())) setPromptOpen(true);
+      await initMeta();
+      // R12: the picker replaces the name pop-up (first launch, and once for older saves).
+      const mode = pickerOpenMode(await hasIdentity(), meta.loaded ? meta.doc.player : null);
+      if (mode) return router.replace(`/choose-player?from=${mode}`);
       refresh();
+      // After the picker's LET'S PLAY: today's tutorial offer.
+      if (params.welcome === "1" && meta.loaded && showTutorialCard(meta.doc)) {
+        setWelcome(true);
+        tutorialEvents.offered("welcome");
+      }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // After the name step: the WELCOME pop-up's second step (while the tutorial is offered).
-  const afterName = () => {
-    setPromptOpen(false);
-    refresh();
-    if (meta.loaded && showTutorialCard(meta.doc)) {
-      setWelcome(true);
-      tutorialEvents.offered("welcome");
-    }
-  };
-  const onSaveIdentity = async (p: string, t: string) => {
-    await saveIdentity(p, t);
-    afterName();
-  };
-  const onSkipIdentity = async () => {
-    await skipIdentity();
-    afterName();
-  };
   const hideTutorial = (from: TutorialFrom) => {
     if (meta.loaded) meta.tutorialHide();
     tutorialEvents.hidden(from);
@@ -250,18 +241,6 @@ export default function Home() {
         onClose={() => setWelcome(false)}
       />
 
-      {promptOpen ? (
-        <View style={styles.modalWrap} testID="identity-prompt">
-          <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalCenter}>
-            <View style={[styles.modal, width < 380 && { padding: 18 }]}>
-              <Text style={styles.modalKicker}>WELCOME</Text>
-              <Text style={styles.modalTitle}>What should we call you?</Text>
-              <Text style={styles.modalSub}>Pick a player and team name. You can change these anytime.</Text>
-              <IdentityEditor initialPlayer="" initialTeam="" submitLabel="Let's play" onSubmit={onSaveIdentity} onSkip={onSkipIdentity} />
-            </View>
-          </KeyboardAvoidingView>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -305,10 +284,4 @@ const styles = StyleSheet.create({
   tutIcon: { width: 26, height: 22, borderRadius: 7, backgroundColor: UI.gold, alignItems: "center", justifyContent: "center" },
   tutX: { position: "absolute", top: 0, right: 0, width: 44, height: 44, alignItems: "flex-end", justifyContent: "flex-start", paddingTop: 3, paddingRight: 6 },
   tutXText: { color: UI.inkSoft, fontSize: 13, fontWeight: "800" },
-  modalWrap: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(20,26,18,0.78)" },
-  modalCenter: { flex: 1, justifyContent: "center", paddingHorizontal: 24 },
-  modal: { backgroundColor: UI.cream, borderRadius: 24, padding: 22, width: "100%", maxWidth: 420, alignSelf: "center" },
-  modalKicker: { color: UI.goldDeep, fontSize: 12, fontWeight: "800", letterSpacing: 3 },
-  modalTitle: { color: UI.ink, fontFamily: SERIF, fontWeight: "700", fontSize: 24, marginTop: 4 },
-  modalSub: { color: UI.muted, fontSize: 14, marginTop: 6, lineHeight: 20 },
 });

@@ -12,6 +12,8 @@ import { courtVisual } from "./courts";
 import { CHARACTER_SHEETS, courtLoadStatus, PLAYER_CHARACTER_ID, RIVAL_SHEETS, SPRITE_META, SPRITE_SCALE } from "./sprites";
 import type { FarSpriteAnimator, NearSpriteAnimator } from "./spriteAnim";
 import { useSpriteSheets } from "./spriteSheets";
+import { disposeLater, recolorKeys } from "./recolor";
+import { lookTargets } from "../meta/playerLook";
 
 export interface SpriteProps {
   anim: NearSpriteAnimator; // updated by match.tsx before each render
@@ -20,6 +22,7 @@ export interface SpriteProps {
   rivalLooks: string[]; // RIVAL_SHEETS key per far player ("" → placeholder)
   humanSlot: number;
   on: boolean; // DEV A/B switch (always on in release)
+  playerLook?: { sheet: string; shirt: string }; // R12: "player_<body>_<skin>" + shirt id (recoloured once)
 }
 import { useTheme } from "@/src/theme";
 
@@ -51,9 +54,17 @@ export function GameCanvas({ sim, projector, width, height, court, onReady, spri
   const hasSprites = !!sprites;
   // Memoised (never rebuilt per frame).
   const rivalIds = useMemo(() => (rivalLooks ?? []).map((l) => (l && RIVAL_SHEETS[l] ? l : undefined)), [rivalLooks]);
-  const sheetIds = useMemo(() => [hasSprites ? PLAYER_CHARACTER_ID : undefined, partnerId, rivalIds[0], rivalIds[1]], [hasSprites, partnerId, rivalIds]);
+  const playerSheetId = sprites?.playerLook?.sheet ?? PLAYER_CHARACTER_ID;
+  const shirt = sprites?.playerLook ? sprites.playerLook.shirt : null;
+  const sheetIds = useMemo(() => [hasSprites ? playerSheetId : undefined, partnerId, rivalIds[0], rivalIds[1]], [hasSprites, playerSheetId, partnerId, rivalIds]);
   const sheets = useSpriteSheets(sheetIds);
-  const playerSheet = sheets.sheets[0];
+  const rawPlayerSheet = sheets.sheets[0];
+  // The human's sheet is recoloured ONCE (shirt, navy shorts, cream paddle) into
+  // its own image; the old one is disposed when the look changes.
+  const playerSheet = useMemo(() => (rawPlayerSheet && shirt ? recolorKeys(rawPlayerSheet, lookTargets(shirt)) : rawPlayerSheet), [rawPlayerSheet, shirt]);
+  useEffect(() => () => {
+    if (playerSheet && playerSheet !== rawPlayerSheet) disposeLater(playerSheet);
+  }, [playerSheet, rawPlayerSheet]);
   const partnerSheet = sheets.sheets[1];
   // Far player k (in slot order) → rival sheet k.
   const farSlots = useMemo(() => sim.players.filter((p) => p.team === "far").map((p) => p.slot), [sim]);

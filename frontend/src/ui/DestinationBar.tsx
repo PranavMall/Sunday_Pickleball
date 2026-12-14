@@ -4,7 +4,7 @@
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback } from "react";
 import { BackHandler, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/src/ui/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,7 +17,7 @@ const ITEMS: { key: Destination; label: string; icon: IoniconName; path?: "/" | 
   { key: "team", label: "Team", icon: "people", path: "/team" },
   { key: "passport", label: "Passport", icon: "map", path: "/career" },
   { key: "home", label: "Home", icon: "home", path: "/" },
-  { key: "locker", label: "Locker", icon: "lock-closed" },
+  { key: "locker", label: "Locker", icon: "shirt" },
   { key: "records", label: "Records", icon: "ribbon", path: "/records" },
 ];
 
@@ -28,13 +28,6 @@ const HOME_D = 58;
 export function DestinationBar({ active }: { active: Destination }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [toast, setToast] = useState(false);
-
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(false), 1600);
-    return () => clearTimeout(t);
-  }, [toast]);
 
   // Android back from a tab returns Home (Home exits as usual).
   useFocusEffect(
@@ -50,7 +43,8 @@ export function DestinationBar({ active }: { active: Destination }) {
   );
 
   const go = (it: (typeof ITEMS)[number]) => {
-    if (it.key === "locker") return setToast(true);
+    // Locker → "Your player" (R12): the picker in Locker mode, with a back button.
+    if (it.key === "locker") return router.push("/choose-player?from=locker");
     if (it.key === active && !(it.key === "home" && router.canDismiss())) return;
     // One screen at a time: clear anything pushed (Quick Play / Training / Profile), then switch.
     if (router.canDismiss()) router.dismissAll();
@@ -60,24 +54,18 @@ export function DestinationBar({ active }: { active: Destination }) {
 
   return (
     <View style={styles.wrap} testID="destination-bar" pointerEvents="box-none">
-      {toast ? (
-        <View style={styles.toast} pointerEvents="none" testID="locker-coming-soon">
-          <Text style={styles.toastText}>Locker — coming soon</Text>
-        </View>
-      ) : null}
       <LinearGradient colors={["#6E4729", UI.wood, UI.woodDark]} style={[styles.bar, { paddingBottom: insets.bottom + 6 }]}>
         {ITEMS.map((it) => {
           if (it.key === "home") return <View key={it.key} style={styles.item} />;
           const sel = it.key === active;
-          const locked = it.key === "locker";
-          const color = locked ? "rgba(251,244,226,0.42)" : sel ? UI.gold : "#FBF4E2";
+          const color = sel ? UI.gold : "#FBF4E2";
           return (
             <Pressable
               key={it.key}
               testID={`nav-${it.key}`}
               accessibilityRole="tab"
-              accessibilityState={{ selected: sel, disabled: locked }}
-              accessibilityLabel={locked ? "Locker, coming soon" : it.label}
+              accessibilityState={{ selected: sel }}
+              accessibilityLabel={it.label}
               style={({ pressed }) => [styles.item, sel && styles.itemSel, pressed && !sel && { opacity: 0.75 }]}
               onPress={() => go(it)}
             >
@@ -124,6 +112,4 @@ const styles = StyleSheet.create({
   underline: { position: "absolute", bottom: 3, width: "62%", height: 3, borderRadius: 2, backgroundColor: UI.gold },
   homeBtn: { position: "absolute", top: 0, alignSelf: "center", width: 80, alignItems: "center", minHeight: 44 },
   homeCircle: { width: HOME_D + 6, height: HOME_D + 6, borderRadius: (HOME_D + 6) / 2, backgroundColor: UI.gold, borderWidth: 3, borderColor: UI.cream, alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 5, shadowOffset: { width: 0, height: 2 } },
-  toast: { position: "absolute", bottom: BAR_HEIGHT + 16, alignSelf: "center", backgroundColor: "rgba(31,42,34,0.92)", borderRadius: 14, paddingHorizontal: 16, paddingVertical: 8, zIndex: 5 },
-  toastText: { color: "#FBF4E2", fontSize: 14, fontWeight: "700" },
 });

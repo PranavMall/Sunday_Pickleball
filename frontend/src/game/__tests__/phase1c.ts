@@ -517,6 +517,43 @@ async function release11A() {
   eq(human, 40, "R11: a fresh tutorial's first point is served by the human (40 seeds)");
 }
 
+// Release 12 Part B: the picker opens when it should; player survives a reload.
+async function release12B() {
+  const { pickerOpenMode, humanLookOf } = await import("../meta/playerLook");
+  const store = (m: Map<string, string>) => new MetaStore({ getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => void m.set(k, v) }, () => 0.5);
+  const fresh = store(new Map());
+  await fresh.load(Date.now());
+  const p0 = fresh.doc.player;
+  ok(p0.body === "woman1" && p0.skin === "medium" && p0.shirt === "teal" && p0.country === "IN" && /^\d{4}-\d{2}-\d{2}$/.test(p0.joinedAt) && p0.chosen === false, "R12: fresh save player defaults (woman1 · medium · teal · IN · today · chosen false)");
+  ok(pickerOpenMode(false, p0) === "first", "R12: a fresh save opens the picker before Home");
+  // An R11-shaped save (a name saved, no player field).
+  const old = new Map<string, string>();
+  const r11 = JSON.parse(JSON.stringify(fresh.doc));
+  delete r11.player;
+  old.set("pb.meta", JSON.stringify(r11));
+  const so = store(old);
+  await so.load(Date.now());
+  ok(so.doc.player.chosen === false && so.doc.player.body === "woman1", "R12: an old save without player gets the defaults and chosen: false");
+  ok(pickerOpenMode(true, so.doc.player) === "existing", "R12: an R11 save with a name opens the picker once (names prefilled, no Pick for me)");
+  const src = require("fs").readFileSync(require("path").join(__dirname, "../../../app/choose-player.tsx"), "utf8");
+  ok(src.includes('from === "first" ? (') && src.includes("testID=\"picker-random\"") && src.includes('from === "locker" ? "SAVE" : "LET\'S PLAY"'), "R12: Pick for me only on first launch; LET'S PLAY / SAVE wording");
+  so.setPlayer({ body: "man2", skin: "wheatish", shirt: "black", country: "AE" });
+  await so.flush();
+  ok(pickerOpenMode(true, so.doc.player) === null, "R12: after LET'S PLAY / SAVE it never opens again by itself");
+  const again = store(old);
+  await again.load(Date.now());
+  const p = again.doc.player;
+  ok(p.body === "man2" && p.skin === "wheatish" && p.shirt === "black" && p.country === "AE" && p.chosen === true && p.joinedAt === so.doc.player.joinedAt, "R12: player survives a reload");
+  eq(humanLookOf(p), { sheet: "player_man2_wheatish", shirt: "black" }, "R12: the match uses player_<body>_<skin> for the human");
+  const mt = require("fs").readFileSync(require("path").join(__dirname, "../../../app/match.tsx"), "utf8");
+  ok(mt.includes("humanLookOf(meta.loaded ? meta.doc.player : null)") && mt.includes("playerLook: humanLook"), "R12: match.tsx passes the save's look to the sprites");
+  // A skin the body does not offer falls back inside that body's skins.
+  const bad = new Map<string, string>([["pb.meta", JSON.stringify({ ...r11, player: { body: "man1", skin: "medium", shirt: "pink", country: "ZZ", joinedAt: "x", chosen: true } })]]);
+  const sb = store(bad);
+  await sb.load(Date.now());
+  ok(sb.doc.player.body === "man1" && sb.doc.player.skin !== "medium" && sb.doc.player.shirt === "teal" && sb.doc.player.country === "IN", "R12: invalid skin / shirt / country fall back");
+}
+
 // Release 11 Part B: settings.usageData + old saves.
 async function release11B() {
   const { s, mem } = await fresh();
@@ -637,6 +674,7 @@ async function release11D() {
   await commit5();
   await sessionD();
   commit9();
+  await release12B();
   console.log(`=== PHASE 1C RESULT: ${pass} passed, ${fail} failed ===`);
   if (fail) process.exitCode = 1;
 })();
