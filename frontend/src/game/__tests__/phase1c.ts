@@ -250,7 +250,7 @@ function commit9() {
   const src = fs.readFileSync(path.join(root, "src/game/render/sprites.ts"), "utf8");
   const block = src.slice(src.indexOf("export const RIVAL_SHEETS"), src.indexOf("};", src.indexOf("export const RIVAL_SHEETS")));
   const keys = new Set([...block.matchAll(/^\s+(rival_\w+):/gm)].map((m) => m[1]));
-  ok(keys.size === 26 && [...keys].every((k) => fs.existsSync(path.join(root, `assets/images/${k}.png`))), "26 RIVAL_SHEETS keys, each with its sheet file");
+  ok(keys.size === 27 && keys.has("rival_qt_front") && [...keys].every((k) => fs.existsSync(path.join(root, `assets/images/${k}.png`))), "27 RIVAL_SHEETS keys (R12: + rival_qt_front), each with its sheet file");
   const yes = () => true, no = () => false;
   const looksOf = (n: number, signed: (id: string) => boolean = no) => careerSetup(careerMatch(CAREER_MATCH_IDS[n - 1]), "anli", 1, signed).rivalLooks;
   ok(CAREER_MATCH_IDS.map(careerMatch).filter((m) => m.enabled).every((m) => { const l = careerSetup(m, "anli", 1).rivalLooks; return l.length === 2 && l.every((k) => keys.has(k)); }), "every enabled Career match resolves both looks to a RIVAL_SHEETS key");
@@ -592,6 +592,32 @@ async function release12C() {
   ok(again.doc.passport.homeCourt === "pune" && again.doc.passport.stamps.pune === "2026-12-10", "R12: passport survives a reload");
 }
 
+// Release 12 Part D: the QT arc.
+async function release12D() {
+  const E = await import("../meta/economyConfig");
+  const { buildSetup } = await import("../meta/matchSetup");
+  const { rosterStatus, discoveredPartners } = await import("../meta/team");
+  const mt = require("fs").readFileSync(require("path").join(__dirname, "../../../app/match.tsx"), "utf8");
+  ok(E.QT_COURTSIDE_MATCH === 10 && mt.includes("courtside: match.setup.careerId === CAREER_MATCH_IDS[QT_COURTSIDE_MATCH - 1]"), "R12: QT courtside appears in Match 10 only");
+  ok(Object.keys(E.AFTER_WIN_TALK).join() === "10,12" && mt.includes("outcome?.firstClear && nearWon"), "R12: the after-Match-10 line shows once (first-clear win only)");
+  const mem = new Map<string, string>();
+  const s = new MetaStore({ getItem: async (k) => mem.get(k) ?? null, setItem: async (k, v) => void mem.set(k, v) }, () => 0.5);
+  const now = Date.now();
+  await s.load(now);
+  s.devJumpTo(12);
+  ok(!s.doc.partners.qt?.signable && !discoveredPartners(s.doc).includes("qt"), "R12: QT not signable before winning Match 12");
+  s.completeMatch({ matchId: "m12l", kind: "career", won: false, careerMatchId: "mumbai.district.12", court: "maharashtra_night" }, now);
+  ok(!s.doc.partners.qt?.signable, "R12: a Match 12 loss does not unlock QT");
+  const o = s.completeMatch({ matchId: "m12w", kind: "career", won: true, careerMatchId: "mumbai.district.12", court: "maharashtra_night" }, now);
+  ok(!!s.doc.partners.qt?.signable && o.moments.some((m) => m.kind === "partner" && m.partnerId === "qt" && m.flag === "signable"), "R12: QT signable only after winning Match 12");
+  ok(E.SIGN_COST.qt === 1500, "R12: SIGN_COST.qt = rc qt_sign_cost (1500)");
+  s.grant("test:coins", "coins", 5000, { sourceType: "test", sourceId: "t" }, now);
+  const c0 = s.doc.coins;
+  ok(rosterStatus(s.doc, "qt").kind === "sign" && s.signPartner("qt", now) && c0 - s.doc.coins === 1500 && s.doc.partners.qt.signed && discoveredPartners(s.doc).includes("qt"), "R12: signing QT costs 1500 Coins and adds her to the Team grid");
+  const pressure = E.CAREER_MATCH_IDS.map((id) => !!buildSetup({ mode: "career", careerId: id }, 1, s.doc as any).config.humanRallyPressure);
+  ok(pressure.join() === "false,false,false,false,false,false,false,false,false,true,true,true", "R12: humanRallyPressure unchanged for Matches 10–12");
+}
+
 // Release 11 Part B: settings.usageData + old saves.
 async function release11B() {
   const { s, mem } = await fresh();
@@ -714,6 +740,7 @@ async function release11D() {
   commit9();
   await release12B();
   await release12C();
+  await release12D();
   console.log(`=== PHASE 1C RESULT: ${pass} passed, ${fail} failed ===`);
   if (fail) process.exitCode = 1;
 })();

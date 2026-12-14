@@ -22,6 +22,7 @@ export interface SpriteProps {
   rivalLooks: string[]; // RIVAL_SHEETS key per far player ("" → placeholder)
   humanSlot: number;
   on: boolean; // DEV A/B switch (always on in release)
+  courtside?: boolean; // R12 Match 10: QT watches from the far sideline (render only)
   playerLook?: { sheet: string; shirt: string }; // R12: "player_<body>_<skin>" + shirt id (recoloured once)
 }
 import { useTheme } from "@/src/theme";
@@ -42,7 +43,7 @@ const CW = SPRITE_META.cell[0], CH = SPRITE_META.cell[1], FX = SPRITE_META.feet[
 // court. Code-drawn lines/kitchen/net sit at the OFFICIAL projected positions
 // so what the player sees always matches RuleManager. z (height) reads as a
 // depth-scaled screen offset so the ball and its shadow separate as it rises.
-export function GameCanvas({ sim, projector, width, height, court, onReady, sprites }: Props) {
+export function GameCanvas({ sim, projector, width, height, frame, court, onReady, sprites }: Props) {
   const { colors } = useTheme();
   const cv = courtVisual(court);
   // Only the sheets this match needs (player, partner, rival 0, rival 1),
@@ -56,7 +57,8 @@ export function GameCanvas({ sim, projector, width, height, court, onReady, spri
   const rivalIds = useMemo(() => (rivalLooks ?? []).map((l) => (l && RIVAL_SHEETS[l] ? l : undefined)), [rivalLooks]);
   const playerSheetId = sprites?.playerLook?.sheet ?? PLAYER_CHARACTER_ID;
   const shirt = sprites?.playerLook ? sprites.playerLook.shirt : null;
-  const sheetIds = useMemo(() => [hasSprites ? playerSheetId : undefined, partnerId, rivalIds[0], rivalIds[1]], [hasSprites, playerSheetId, partnerId, rivalIds]);
+  const courtside = !!sprites?.courtside;
+  const sheetIds = useMemo(() => [hasSprites ? playerSheetId : undefined, partnerId, rivalIds[0], rivalIds[1], courtside ? "rival_qt_front" : undefined], [hasSprites, playerSheetId, partnerId, rivalIds, courtside]);
   const sheets = useSpriteSheets(sheetIds);
   const rawPlayerSheet = sheets.sheets[0];
   // The human's sheet is recoloured ONCE (shirt, navy shorts, cream paddle) into
@@ -198,6 +200,19 @@ export function GameCanvas({ sim, projector, width, height, court, onReady, spri
       </Group>
     );
   };
+
+  // QT courtside (Match 10): idle row frames 0–7 at ~6 fps, just outside the far
+  // sideline beside the net post, same scale as the players. No sim object.
+  const qtSheet = courtside ? sheets.sheets[4] : null;
+  const qtDraw = useMemo(() => {
+    const x = -2.5, y = COURT.NET_Y - 1.5;
+    const g = projector.ground(x, y);
+    const k = SPRITE_SCALE * projector.pxPerFootAt(y);
+    return {
+      frames: Array.from({ length: 8 }, (_, f) => [Skia.XYWHRect(f * CW, SPRITE_META.rows.idle * CH, CW, CH)]),
+      xf: [Skia.RSXform(k, 0, g.x - FX * k, g.y - FY * k)],
+    };
+  }, [projector]);
 
   const drawPlayer = (slot: number) => {
     const sheet = sheetOf(slot);
@@ -388,6 +403,7 @@ export function GameCanvas({ sim, projector, width, height, court, onReady, spri
         )}
 
         {/* Far team behind the net */}
+        {qtSheet ? <Atlas image={qtSheet} sprites={qtDraw.frames[Math.floor(frame / 10) % 8]} transforms={qtDraw.xf} /> : null}
         {farPlayers.map(drawPlayer)}
         {ballFar && drawBall()}
 

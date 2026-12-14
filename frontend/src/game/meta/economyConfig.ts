@@ -24,13 +24,13 @@ export const START_VALUES = {
 // Every partner plays at the existing partner difficulty (Club, PARTNER_DIFFICULTY);
 // "Rookie" is a tier LABEL only. Personality = their engine personality.
 export const STARTER_PARTNER_ID = "anli";
-export const PARTNER_IDS = [STARTER_PARTNER_ID, "upsi", "matz"] as const;
+export const PARTNER_IDS = [STARTER_PARTNER_ID, "upsi", "matz", "qt"] as const;
 export type PartnerId = (typeof PARTNER_IDS)[number];
 export interface PartnerDef {
   id: PartnerId;
   name: string;
   archetype: string;
-  personality: "DEFENSIVE" | "KITCHEN" | "AGGRESSIVE";
+  personality: "DEFENSIVE" | "KITCHEN" | "AGGRESSIVE" | "TACTICAL";
   color: string; // monogram badge
   tier: string; // label only
   reserveName?: string; // name used if the recruit's slot must be filled by someone else
@@ -39,6 +39,7 @@ export const PARTNERS: Record<PartnerId, PartnerDef> = {
   anli: { id: "anli", name: "Anli", archetype: "Defender", personality: "DEFENSIVE", color: "#2E7D4F", tier: "Rookie" },
   upsi: { id: "upsi", name: "Upsi", archetype: "Dinker", personality: "KITCHEN", color: "#2F6FB8", tier: "Rookie", reserveName: "Kiran" },
   matz: { id: "matz", name: "Matz", archetype: "Banger", personality: "AGGRESSIVE", color: "#C77D2E", tier: "Rookie", reserveName: "Vikram" },
+  qt: { id: "qt", name: "QT", archetype: "Tactician", personality: "TACTICAL", color: "#B08D2F", tier: "Rookie" },
 };
 export const PLAYER_BADGE_COLOR = "#C9483B";
 
@@ -182,8 +183,7 @@ export const CAREER_MATCHES: CareerMatchDef[] = [
   M(9, "FINAL", "Satara Winds", "SAT", "#5B8C3A", true, ["CLUB", "CLUB"], ["AGGRESSIVE", "KITCHEN"], "mahabaleshwar", ["rival_man1_sat", "rival_man2_sat"]),
   M(10, "", "Panchgani Peaks", "PAN", "#4A6FA5", false, ["CLUB", "PRO"], ["DEFENSIVE", "KITCHEN"], "mahabaleshwar", ["rival_woman1_pan", "rival_woman2_pan"]),
   M(11, "SEMIFINAL", "Pune Pacers", "PUN", "#6C7A89", false, ["CLUB", "PRO"], ["AGGRESSIVE", "TACTICAL"], "pune", ["rival_man1_pun", "rival_woman1_pun"]),
-  // Slot 0 is a stand-in: a later release makes it QT.
-  M(12, "FINAL", "Gateway Champs", "GAT", "#B08D2F", true, ["PRO", "PRO"], ["AGGRESSIVE", "TACTICAL"], "maharashtra_night", ["rival_woman2_gat", "rival_man2_gat"]),
+  M(12, "FINAL", "Gateway Champs", "GAT", "#B08D2F", true, ["PRO", "PRO"], ["AGGRESSIVE", "TACTICAL"], "maharashtra_night", ["rival_qt_front", "rival_man2_gat"]),
 ];
 export function careerMatch(id: string | undefined): CareerMatchDef {
   return CAREER_MATCHES.find((m) => m.id === id) ?? CAREER_MATCHES[0];
@@ -215,6 +215,7 @@ export const CAREER_UNLOCKS: Record<number, { partnerId: PartnerId; flag: "disco
   3: { partnerId: "upsi", flag: "signable", event: "Upsi can now be signed" },
   5: { partnerId: "matz", flag: "discovered", event: "Matz is watching you" },
   6: { partnerId: "matz", flag: "signable", event: "Matz can now be signed" },
+  12: { partnerId: "qt", flag: "signable", event: "QT can now be signed" },
 };
 export function careerRewardPreview(m: CareerMatchDef, replay = false): { coins: number; fans: number; coinParts: string[]; fanParts: string[] } {
   if (replay) return { coins: CAREER_REWARDS.replay.winCoins, fans: 0, coinParts: ["Replay win"], fanParts: ["Replay"] };
@@ -257,7 +258,7 @@ export const CHEMISTRY_FADE_EVERY = 3;
 export const CHEMISTRY_FLOOR_STEP = 25;
 
 // Partner signing (spend wired in Session C).
-export const SIGN_COST: Partial<Record<PartnerId, number>> = { upsi: 750, matz: 1000 };
+export const SIGN_COST: Partial<Record<PartnerId, number>> = { upsi: 750, matz: 1000, get qt() { return rc.get("qt_sign_cost"); } };
 
 // Training (progression wired in Session C). First to 7, win by 2.
 export const TRAINING_MODES = {
@@ -268,7 +269,7 @@ export const SHORT_FORMAT = { pointsToWin: 7, winBy: 2 } as const;
 
 // MATCH TALK (before a Career match's first play). R = rival speaker, P = your
 // partner, Y = you. Text exactly as written in the brief.
-export type TalkSpeaker = "R" | "P" | "Y";
+export type TalkSpeaker = "R" | "P" | "Y" | "Q"; // Q = QT (face_qt.png)
 const T = (...l: [TalkSpeaker, string][]) => l.map(([speaker, text]) => ({ speaker, text }));
 export const MATCH_TALK: Record<number, { speaker: TalkSpeaker; text: string }[]> = {
   1: T(["R", "Fresh faces at Bandra Garden. Do you even know what a kitchen is?"], ["Y", "Room with snacks. Also a zone I'm not allowed to volley from."], ["P", "Relax. We read the rulebook. You should try the chapter on losing."], ["R", "Big talk for a team with zero wins."], ["Y", "Zero so far. Give it eleven points."]),
@@ -280,10 +281,18 @@ export const MATCH_TALK: Record<number, { speaker: TalkSpeaker; text: string }[]
   7: T(["R", "Welcome to Nashik. Fresh air, sweet grapes, sour losers."], ["P", "Which one are we?"], ["Y", "Grapes. Definitely grapes."], ["R", "Then you know what happens to grapes here."], ["P", "They become something fancy and expensive. Thanks for the compliment."]),
   8: T(["R", "Rain stopped us yesterday at 4–3. To us, if you're keeping score."], ["Y", "We weren't."], ["P", "We are now. Enjoy the lead. It's on loan."], ["R", "Tigers don't do comebacks. We do finishes."], ["Y", "Good thing we're not tigers."]),
   9: T(["R", "Satara Winds. The mist is on our side. It told us."], ["P", "Did the mist also tell you about our kitchen game?"], ["R", "It said you'd get lost in the fog."], ["Y", "Can't lose what we can't see. Wait, that came out wrong."], ["P", "Tour final. Let's just win it."]),
-  10: T(["R", "The lights failed at 8–8 last night. The electrician says sorry."], ["P", "Tell him thanks. You were about to lose in the dark."], ["R", "8–8, first to 11, win by two. No pressure."], ["Y", "Define 'no pressure'."], ["P", "That was a joke. It's all pressure. Let's go."]),
+  10: T(["R", "The lights failed at 8–8 last night. The electrician says sorry."], ["P", "Tell him thanks. You were about to lose in the dark."], ["R", "8–8, first to 11, win by two. No pressure."], ["Y", "Define 'no pressure'."], ["P", "That was a joke. It's all pressure. Let's go."], ["Q", "Don't mind me. Just here for the snacks. And the scouting."], ["P", "That's QT. She owns the Marine Drive final. Don't stare."]),
   11: T(["R", "Pune Pacers. We set the pace here. Also the parking rules."], ["Y", "We parked fine."], ["R", "Nobody parks fine in Pune."], ["P", "Then we'll be quick. Semifinal, eleven points, home before the ticket."]),
-  12: T(["R", "Gateway Champs. Finals at Marine Drive go to 15. Hope you packed water."], ["Y", "Fifteen? I trained for eleven."], ["P", "Then train for four more on the job. I believe in you. Mostly."], ["R", "The whole promenade is watching. Smile for the losers' photo."], ["P", "Funny. We'll send you a copy of ours. Signed."]),
+  12: T(["Q", "Oh, you made the final. Lovely. I needed a warm-up."], ["Y", "Warm-ups are my thing. Just ask everyone I've beaten."], ["P", "Ignore her. She's been rehearsing that since Mahabaleshwar."], ["Q", "I've never lost on this court. Try not to take it personally."], ["Y", "I take everything personally. It's basically my whole game."]),
 };
+
+// QT after a first-clear WIN (Match 10 on the result screen; Match 12 with the signing card).
+export const AFTER_WIN_TALK: Record<number, { speaker: TalkSpeaker; text: string }> = {
+  10: { speaker: "Q", text: "Nice finish. See you in the final. Bring a better serve." },
+  12: { speaker: "Q", text: "Fine. You win. Sign me before I change my mind." },
+};
+// QT watches Match 10 from the far sideline.
+export const QT_COURTSIDE_MATCH = 10;
 
 // Ledger history kept in the save (idempotency uses the full rewardId set).
 export const LEDGER_KEEP = 200;

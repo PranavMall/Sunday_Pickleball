@@ -20,6 +20,7 @@ import { Badge, Coin, SERIF, UI, type IoniconName } from "./kit";
 const SIGNABLE_LINE: Partial<Record<PartnerId, string>> = {
   upsi: "A Dinker who lives at the kitchen line.",
   matz: "A Banger who hits hard from anywhere.",
+  qt: "A Tactician who owns the Marine Drive final.",
 };
 function momentCopy(m: Moment) {
   if (m.kind === "stage") {

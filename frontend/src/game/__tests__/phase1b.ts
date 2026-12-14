@@ -110,7 +110,7 @@ ok(JSON.stringify(rosterStatus(matz(1200, { signable: true }), "matz")) === JSON
   }
   ok(CAREER_MATCHES.filter((m) => m.twist).map((m) => m.twist!.name).join() === "Quick fire,Head start,Comeback,Clutch,Long final", "twist names");
   ok(quickPlaySetup("CLUB", false, "anli", 1).config.startingScore === undefined && trainingSetup("training", "anli", 1).config.startingScore === undefined, "Quick Play / Training have no twist");
-  ok(CAREER_MATCHES.every((m) => { const l = MATCH_TALK[m.number]; return !!l && l.length >= 4 && l.length <= 6 && l.every((x) => ["R", "P", "Y"].includes(x.speaker) && x.text.length > 0); }), "every Career match has 4–6 MATCH_TALK lines with speaker R / P / Y");
+  ok(CAREER_MATCHES.every((m) => { const l = MATCH_TALK[m.number]; return !!l && l.length >= 4 && l.length <= (m.number === 10 ? 7 : 6) && l.every((x) => ["R", "P", "Y", "Q"].includes(x.speaker) && x.text.length > 0); }), "every Career match has 4–6 MATCH_TALK lines (Match 10: 7 with QT) with speaker R / P / Y / Q");
   ok(MATCH_TALK[5][0].text === "Sorry, sorry! Western Express traffic. A wedding procession had right of way." && MATCH_TALK[12].length === 5, "talk text as written");
   const fs = require("fs");
   const path = require("path");
@@ -118,7 +118,7 @@ ok(JSON.stringify(rosterStatus(matz(1200, { signable: true }), "matz")) === JSON
   const spr = fs.readFileSync(path.join(root, "src/game/render/sprites.ts"), "utf8");
   const looks = new Set<string>();
   for (const m of CAREER_MATCHES) for (const sg of [() => false, () => true]) { const r = talkRival(m, sg); if (r.look) looks.add(r.look); for (const l of careerSetup(m, "anli", 1, sg).rivalLooks) if (!/_(upsi|matz)_front$/.test(l)) looks.add(l); }
-  const missing = [...looks].filter((l) => { const k = l.replace(/^rival_/, "face_"); return !spr.includes(`  ${k}: require("@/assets/images/${k}.png")`) || !fs.existsSync(path.join(root, `assets/images/${k}.png`)); });
+  const missing = [...looks].filter((l) => { const k = l === "rival_qt_front" ? "face_qt" : l.replace(/^rival_/, "face_"); return !spr.includes(`  ${k}: require("@/assets/images/${k}.png")`) || !fs.existsSync(path.join(root, `assets/images/${k}.png`)); });
   ok(looks.size === 24 && missing.length === 0, `every look used by Career has a face_ asset (${looks.size} looks; missing ${missing.join(",") || "none"})`);
   ok(talkRival(careerMatch("mumbai.local.05"), () => false).partnerId === "matz" && talkRival(careerMatch("mumbai.local.05"), () => true).look === "rival_man1_juh", "Match 5 talk: Matz portrait unless signed (then the reserve's face)");
   ok(showTalk({ cleared: [], talkSeen: [] }, "mumbai.local.05") && !showTalk({ cleared: ["mumbai.local.05"], talkSeen: [] }, "mumbai.local.05") && !showTalk({ cleared: [], talkSeen: ["mumbai.local.05"] }, "mumbai.local.05"), "talk shows on first play only (skipped on a replay / once seen)");
@@ -409,6 +409,21 @@ ok(JSON.stringify(rosterStatus(matz(1200, { signable: true }), "matz")) === JSON
   ok(E.COURT_ORDER.length === 6 && E.COURT_ORDER.every((c: string) => typeof E.COURT_WITTY[c] === "string" && E.COURT_WITTY[c].length > 10), "R12: every court has a witty line");
   eq(Object.entries(E.COURT_TROPHY).map(([c, t]) => `${c}:${t}`), ["bandra_garden:community", "mumbai_local:local", "mahabaleshwar:tour", "maharashtra_night:district"], "R12: trophies sit on the four courts listed");
   ok(E.STAGE_NAMES.community === "Community Cup" && E.STAGE_NAMES.local === "Mumbai Local Series" && E.STAGE_NAMES.tour === "Maharashtra Tour" && E.STAGE_NAMES.district === "Maharashtra Championship", "R12: trophy names by STAGE_NAMES");
+}
+
+// Release 12 Part D: QT the rival in Match 12; Matches 1–11 unchanged.
+{
+  const E = require("../meta/economyConfig");
+  const before = ["rival_man1_ban,rival_woman1_ban", "rival_upsi_front,rival_man2_dad", "rival_man1_col,rival_man2_col", "rival_woman1_and,rival_woman2_and", "rival_matz_front,rival_woman2_juh", "rival_man2_wor,rival_woman1_wor", "rival_man1_nas,rival_woman2_nas", "rival_man2_tri,rival_woman1_tri", "rival_man1_sat,rival_man2_sat", "rival_woman1_pan,rival_woman2_pan", "rival_man1_pun,rival_woman1_pun"];
+  ok(E.CAREER_MATCHES.slice(0, 11).every((m: any, i: number) => m.looks.join() === before[i]), "R12: Matches 1–11 looks unchanged");
+  const m12 = E.CAREER_MATCHES[11];
+  ok(m12.looks[0] === "rival_qt_front" && m12.looks[1] === "rival_man2_gat" && m12.ai.join() === "PRO,PRO" && m12.personalities.join() === "AGGRESSIVE,TACTICAL" && m12.rival === "Gateway Champs", "R12: Match 12 slot 0 is rival_qt_front; team / difficulty / personalities unchanged");
+  const fs = require("fs") as typeof import("fs");
+  const path = require("path") as typeof import("path");
+  ok(!fs.readFileSync(path.resolve(__dirname, "../meta/economyConfig.ts"), "utf8").includes("stand-in"), "R12: stand-in comment removed");
+  const q = E.PARTNERS.qt;
+  ok(q.name === "QT" && q.archetype === "Tactician" && q.personality === "TACTICAL" && q.color === "#B08D2F" && q.tier === "Rookie", "R12: PARTNERS.qt");
+  ok(E.MATCH_TALK[10].length === 7 && E.MATCH_TALK[10][5].speaker === "Q" && E.MATCH_TALK[12].map((l: any) => l.speaker).join("") === "QYPQY", "R12: Match 10 / 12 talk lines");
 }
 
 export function report() {
