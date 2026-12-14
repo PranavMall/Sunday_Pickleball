@@ -180,3 +180,13 @@ See CHANGELOG B2 entry. 236/236 tests. Next (only after user approval): Part C (
 - D ac7caf6: Daily challenge (meta/daily.ts, app/daily.tsx, Home third tile, save `dailyChallenge.wins`, +80 Coins first win/day).
 - md5 after A, B, C, D: 097a601037a7adc4e88b4ac8994948ea / 1238864370f30941b8b7966da795b3e6. Tests: run.ts 265, phase1a 190, phase1b 123, phase1c 182.
 - Open: trophy-handle-fix zip was not attached (3 trophy images not swapped); FEEDBACK_URL pending; /daily not URL-locked (only reachable via tile).
+
+## Release 12 (2026-12) — branch emergent
+- c0cf640 Sync main's post-R11 fixes (owner pranavmall15, eas node 24.12.0, Metro empty-module rule for the Skia web loader, phase1b owner check)
+- 38a6f31 Part A: analytics starts disabled + buffered until the save loads (firebase.json auto-collection off); version 0.12.0; preview autoIncrement; CourtRenderer.web.tsx split; Remote Config (services/remoteConfig.ts, rc.get + RC_DEFAULTS; economy reads through it); removed package-lock, tests/, test_reports/, _baseline_*
+- f4f6796 Part B: app/choose-player.tsx (first | existing | locker), meta/playerLook.ts, meta/countries.ts (249), render/recolor.ts (RuntimeEffect, once per look), ui/KeyArt(.web).tsx, save.player
+- d7a0210 Part C: app/passport.tsx + ui/passport/*, save.passport {stamps, homeCourt}, bar Team·Career·Home·Passport·Locker, Records via Passport (back button), Quick Play/Training on home court
+- 19fcde5 Part D: QT rival M12, courtside M10 (render only), Q talk + AFTER_WIN_TALK, PARTNERS.qt, SIGN_COST.qt = rc qt_sign_cost
+- 8897408 fixes after testing (swipe guard on Passport buttons, Locker back when opened directly)
+- Tests: run 265 · phase1a 199 · phase1b 148 · phase1c 214; md5s unchanged.
+- Android export check runs with --no-bytecode (this pod is aarch64; bundled hermesc is x86-64).
