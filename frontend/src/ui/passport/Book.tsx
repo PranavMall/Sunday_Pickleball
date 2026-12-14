@@ -2,7 +2,7 @@
 // around the spine (Reanimated rotateY + perspective, ~300 ms on the UI
 // thread; Reduce Motion = a cross-fade). Swipe left / right or "Turn ›".
 import { Ionicons } from "@react-native-vector-icons/ionicons";
-import React, { useCallback, useState } from "react";
+import React, { createContext, useCallback, useContext, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
@@ -11,6 +11,12 @@ import { Text } from "../Text";
 import { UI } from "../kit";
 
 export const PAPER = "#F8EED6";
+
+// A swipe that starts on a button must only turn the page: buttons on a page
+// wrap their handlers in useSwipeGuard(), which ignores a press during / just
+// after a page swipe.
+const SwipeGuard = createContext<(fn: () => void) => () => void>((fn) => fn);
+export const useSwipeGuard = () => useContext(SwipeGuard);
 const SPINE = "#2C4A3A";
 
 export function PassportBook({ count, render, onPage, index, setIndex }: { count: number; render: (i: number) => React.ReactNode; onPage?: (i: number) => void; index: number; setIndex: (i: number) => void }) {
@@ -18,6 +24,13 @@ export function PassportBook({ count, render, onPage, index, setIndex }: { count
   const rot = useSharedValue(0);
   const fade = useSharedValue(1);
   const [busy, setBusy] = useState(false);
+  const swipedAt = useRef(0);
+  const markSwipe = useCallback(() => {
+    swipedAt.current = Date.now();
+  }, []);
+  const guard = useCallback((fn: () => void) => () => {
+    if (Date.now() - swipedAt.current > 450) fn();
+  }, []);
 
   const show = useCallback(
     (i: number) => {
@@ -53,7 +66,11 @@ export function PassportBook({ count, render, onPage, index, setIndex }: { count
   const pan = Gesture.Pan()
     .activeOffsetX([-24, 24])
     .failOffsetY([-16, 16])
+    .onStart(() => {
+      runOnJS(markSwipe)();
+    })
     .onEnd((e) => {
+      runOnJS(markSwipe)();
       if (e.translationX < -40) runOnJS(turn)(index + 1);
       else if (e.translationX > 40) runOnJS(turn)(index - 1);
     });
@@ -69,7 +86,9 @@ export function PassportBook({ count, render, onPage, index, setIndex }: { count
         <View style={styles.spine} />
         <Animated.View style={[styles.page, pageStyle]} testID={`passport-page-${index + 1}`}>
           <View style={styles.rule} pointerEvents="none" />
-          <View style={{ flex: 1 }}>{render(index)}</View>
+          <SwipeGuard.Provider value={guard}>
+            <View style={{ flex: 1 }}>{render(index)}</View>
+          </SwipeGuard.Provider>
           <View style={styles.footer}>
             {index > 0 ? (
               <Pressable testID="passport-id-page" accessibilityRole="button" onPress={() => turn(0)} style={styles.foot}>

@@ -12,7 +12,7 @@ import type { MatchResultRecord } from "@/src/game/services/matchLog";
 import { CourtImage } from "../CourtThumb";
 import { Text } from "../Text";
 import { SERIF, UI } from "../kit";
-import { Perforation } from "./Book";
+import { Perforation, useSwipeGuard } from "./Book";
 
 const CROP = { x: 112, y: 0, w: 800, h: 560 };
 
@@ -66,6 +66,7 @@ export function CourtPage({ court, save, log, width, sceneryH, playLine, onPlay,
   const home = save.passport.homeCourt === court;
   const hasTrophy = !!COURT_TROPHY[court];
   const stampSize = hasTrophy ? 72 : 92;
+  const g = useSwipeGuard();
   return (
     <View style={{ flex: 1 }} testID={`passport-court-${court}`}>
       <View>
@@ -91,16 +92,16 @@ export function CourtPage({ court, save, log, width, sceneryH, playLine, onPlay,
       </View>
       <View style={{ flex: 1 }} />
       <Perforation />
-      <Pressable testID="passport-play" accessibilityRole="button" onPress={onPlay} style={({ pressed }) => [styles.play, pressed && { opacity: 0.88 }]}>
+      <Pressable testID="passport-play" accessibilityRole="button" onPress={g(onPlay)} style={({ pressed }) => [styles.play, pressed && { opacity: 0.88 }]}>
         <Text style={styles.playText}>PLAY A MATCH HERE</Text>
         <Text style={styles.playSub} numberOfLines={1}>{playLine}</Text>
       </Pressable>
       <View style={styles.btnRow}>
-        <Pressable testID="passport-train" accessibilityRole="button" onPress={onTrain} style={({ pressed }) => [styles.btn, pressed && { opacity: 0.85 }]}>
+        <Pressable testID="passport-train" accessibilityRole="button" onPress={g(onTrain)} style={({ pressed }) => [styles.btn, pressed && { opacity: 0.85 }]}>
           <Text style={styles.btnText}>TRAIN HERE</Text>
           <Text style={styles.btnSub}>Practice Drills{"\n"}No Coins</Text>
         </Pressable>
-        <Pressable testID="passport-home-court" accessibilityRole="button" accessibilityState={{ selected: home }} onPress={onHome} style={({ pressed }) => [styles.btn, home && styles.btnHome, pressed && { opacity: 0.85 }]}>
+        <Pressable testID="passport-home-court" accessibilityRole="button" accessibilityState={{ selected: home }} onPress={g(onHome)} style={({ pressed }) => [styles.btn, home && styles.btnHome, pressed && { opacity: 0.85 }]}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
             <Ionicons name={home ? "star" : "star-outline"} size={14} color={home ? UI.goldDeep : UI.ink} />
             <Text style={styles.btnText}>{home ? "YOUR HOME COURT" : "MAKE HOME COURT"}</Text>

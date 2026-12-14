@@ -17,12 +17,13 @@ import { statsOf, useMatchLog } from "../HeaderActions";
 import { KeyImage } from "../KeyArt";
 import { Text } from "../Text";
 import { Coin, SERIF, UI } from "../kit";
-import { Perforation } from "./Book";
+import { Perforation, useSwipeGuard } from "./Book";
 
 const MONO = Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" });
 
 export function IdPage({ save, identity, onEdit }: { save: SaveDoc; identity: Identity | null; onEdit: (field: "name" | "team") => void }) {
   const router = useRouter();
+  const g = useSwipeGuard();
   const log = useMatchLog();
   const st = statsOf(log);
   const p = save.player;
@@ -47,9 +48,9 @@ export function IdPage({ save, identity, onEdit }: { save: SaveDoc; identity: Id
         </View>
         <View style={{ flex: 1, gap: 3 }}>
           <Label>NAME</Label>
-          <Editable value={name} onPress={() => onEdit("name")} testID="passport-edit-name" />
+          <Editable value={name} onPress={g(() => onEdit("name"))} testID="passport-edit-name" />
           <Label>FAMILY NAME (TEAM)</Label>
-          <Editable value={team} onPress={() => onEdit("team")} testID="passport-edit-team" />
+          <Editable value={team} onPress={g(() => onEdit("team"))} testID="passport-edit-team" />
           <Label>NATIONALITY</Label>
           <Text style={styles.val} numberOfLines={1} testID="passport-nationality">{flagOf(c.code)} {c.name}</Text>
           <Label>DATE OF JOINING</Label>
@@ -69,7 +70,7 @@ export function IdPage({ save, identity, onEdit }: { save: SaveDoc; identity: Id
           </View>
         </View>
       </View>
-      <Pressable testID="passport-share" accessibilityRole="button" accessibilityLabel="Share" onPress={share} style={styles.strip}>
+      <Pressable testID="passport-share" accessibilityRole="button" accessibilityLabel="Share" onPress={g(share)} style={styles.strip}>
         <View style={{ flex: 1 }}>
           <Text style={styles.mono} numberOfLines={1}>{strip[0]}</Text>
           <Text style={styles.mono} numberOfLines={1}>{strip[1]}</Text>
@@ -80,7 +81,7 @@ export function IdPage({ save, identity, onEdit }: { save: SaveDoc; identity: Id
       <Perforation />
       <View style={styles.recHead}>
         <Text style={styles.kick}>RECORDS</Text>
-        <Pressable testID="passport-see-all" accessibilityRole="button" onPress={() => router.push("/records")} style={styles.seeAll}>
+        <Pressable testID="passport-see-all" accessibilityRole="button" onPress={g(() => router.push("/records"))} style={styles.seeAll}>
           <Text style={styles.seeAllText}>See all ›</Text>
         </Pressable>
       </View>
@@ -100,7 +101,7 @@ const Label = ({ children }: { children: React.ReactNode }) => <Text style={styl
 
 function Editable({ value, onPress, testID }: { value: string; onPress: () => void; testID: string }) {
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`Edit ${value}`} onPress={onPress} hitSlop={8} style={styles.edit}>
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`Edit ${value}`} onPress={onPress} hitSlop={12} style={styles.edit}>
       <Text style={styles.val} numberOfLines={1}>{value}</Text>
       <Ionicons name="pencil" size={14} color={UI.inkSoft} />
     </Pressable>

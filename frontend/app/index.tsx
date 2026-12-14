@@ -54,6 +54,7 @@ export default function Home() {
       if (params.welcome === "1" && meta.loaded && showTutorialCard(meta.doc)) {
         setWelcome(true);
         tutorialEvents.offered("welcome");
+        router.setParams({ welcome: undefined });
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps

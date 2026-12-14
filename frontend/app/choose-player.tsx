@@ -79,13 +79,14 @@ export default function ChoosePlayer() {
     useCallback(() => {
       const sub = BackHandler.addEventListener("hardwareBackPress", () => {
         if (from !== "locker") return true;
-        router.back();
+        leave();
         return true;
       });
       return () => sub.remove();
     }, [from, router]),
   );
 
+  const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const chooseBody = (b: BodyId) => {
     setBody(b);
     const skins = bodyDef(b).skins as SkinId[];
@@ -111,7 +112,7 @@ export default function ChoosePlayer() {
     }
     if (meta.loaded) meta.setPlayer({ body, skin, shirt, country });
     gameEvents.playerChosen({ body, skin, shirt, country, from, random });
-    if (from === "locker") return router.back();
+    if (from === "locker") return leave();
     router.replace(from === "first" ? "/?welcome=1" : "/");
   };
 
@@ -125,7 +126,7 @@ export default function ChoosePlayer() {
         <View style={styles.logoRow}>
           {from === "locker" ? (
             <View style={styles.back}>
-              <IconSquare icon="chevron-back" label="Back" testID="back-button" onPress={() => router.back()} size={40} />
+              <IconSquare icon="chevron-back" label="Back" testID="back-button" onPress={leave} size={40} />
             </View>
           ) : null}
           <Image source={LOGO} style={styles.logo} contentFit="contain" accessibilityLabel="Pickle-Ballers" />
