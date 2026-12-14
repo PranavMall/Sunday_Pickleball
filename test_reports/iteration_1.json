@@ -1,0 +1,45 @@
+{
+  "summary": "Release 12 frontend-only web testing at 375x667 and 390x844 (Parts B, C, D). The core flows all pass: fresh launch goes to /choose-player with no name pop-up. Validation, country sheet, live face and court panes, Pick for me, LET'S PLAY, the welcome tutorial, and no picker on reload all work. Bottom bar navigation works, and so does Locker (SAVE, no name fields, no Pick for me, choices saved). Passport ID page: name/team edit plus validation, tiles, share, See all to records and back. Paging works with Turn, ID page, swipe both ways and ?page= deep link. Court page: empty stamp, greyed trophy, home-court ribbon, the difficulty overlay to /match quick, and Train. Locked pages show 'Reach Match 4/7/9/11' and 'maharashtra_night'. A Quick Play match uses the recoloured sprite with no magenta, and quitting returns to Passport with no crash. DEV jump to Match 10 shows 7 talk lines including QT, and QT is drawn courtside in the match. Match 12's talk starts with QT 'Oh, you made the final...'. No red screens, no '…' cut text, and no sideways overflow at 375x667. Found 1 real bug: swiping over court-page buttons both turns the page and fires the button. Also found 1 web/deep-link robustness bug and some minor issues.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Passport Book swipe vs buttons (src/ui/passport/Book.tsx:53-59 + CourtPage.tsx:94-109)", "issue": "On court page 2, a horizontal swipe that starts on TRAIN HERE (passport-train) turns the page AND fires the button's onPress, which navigates to /match?mode=training&court=bandra_garden. Reproduced every time on web. PLAY / MAKE HOME COURT are likely affected the same way. Fix: cancel the Pressable press when the pan activates (e.g. wrap the buttons in RNGH Pressable/TouchableOpacity, or use Gesture.Simultaneous/blocksExternalGesture, or ignore onPress when a pan was active, e.g. with a ref set in onStart). Please check on native too.", "testID": "passport-train", "priority": "HIGH"},
+      {"component": "Locker picker back/SAVE with no history (app/choose-player.tsx:114 and :128)", "issue": "Opening /choose-player?from=locker directly (web reload/deep link) and then tapping back-button or SAVE runs router.back() with no history. This shows the dev toast \"The action 'GO_BACK' was not handled\" and the user is stuck on the screen. records.tsx already uses canGoBack() ? back() : replace(...). Use the same here, e.g. replace('/').", "testID": "back-button / picker-submit", "priority": "MEDIUM"},
+      {"component": "Welcome tutorial offer (app/index.tsx:54, choose-player.tsx:115)", "issue": "After LET'S PLAY the URL is '/?welcome=1'. Reloading the page on web shows the welcome-tutorial again until it is dismissed, because the param stays in the URL. Dismissing it does persist. Minor and web-only. Consider router.setParams({welcome: undefined}) once it has been shown.", "testID": "welcome-tutorial", "priority": "LOW"},
+      {"component": "Picker gate only on index (app/index.tsx:50)", "issue": "On a fresh install, a web deep link to /passport (or /career) skips the picker and shows a passport with name 'Player'. Not possible on native, where the app starts at '/'. Web only, LOW.", "testID": "passport-edit-name", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Picker LET'S PLAY (first launch)", "issue": "Flaky: in 1 of about 9 fresh-launch runs the first tap on picker-submit about 1.5s after mount did not navigate within 15s. It never reproduced with a 2.5s wait. Possibly a race with initMeta/ready or the first-load Metro lazy chunk error (see code review). Low confidence.", "affected_testIDs": ["picker-submit"]}
+    ],
+    "design_issues": [
+      {"screen": "Passport court page (390x844)", "issues": ["The scenery crop centres on the painting's blank scoreboard, so a large empty cream rectangle dominates the scenery image", "About 230px of empty space between the court info and the perforation/PLAY button on taller screens"]},
+      {"screen": "Passport ID page", "issues": ["The name/team edit Pressables are 22px tall (38px with hitSlop 8), which is below the 44pt target"]}
+    ],
+    "react_native_issues": [
+      {"component": "Skia web lazy load", "issue": "On every first web load the console logs \"[crash] Error: Requiring unknown module '1899'\" from ensureSkiaWeb, an asyncRequire in a dev lazy bundle. The app recovers and no red screen appears. It is also in older Nov logs. Dev/Metro only, not a release blocker."},
+      {"component": "Skia SkPath API", "issue": "Deprecation warnings: SkPath.moveTo/lineTo/addPath/close/quadTo are deprecated. Use Skia.PathBuilder (react-native-skia path migration)."},
+      {"component": "Require cycle", "issue": "src/game/meta/matchSetup.ts <-> src/game/meta/daily.ts"}
+    ]
+  },
+  "test_report_links": ["/root/.emergent/automation_output/ (browser run console logs 20261214_1324xx-1336xx)"],
+  "action_items": [
+    "HIGH: Stop court-page Pressables (passport-train/passport-play/passport-home-court) from firing when the Book's pan gesture turns the page (Book.tsx pan + CourtPage.tsx buttons)",
+    "MEDIUM: choose-player.tsx locker back-button and SAVE: use router.canGoBack() ? router.back() : router.replace('/')",
+    "LOW: Clear the ?welcome=1 param after the welcome offer is shown, so a web reload does not show it again",
+    "LOW: Optionally make the passport court-page scenery crop avoid the blank scoreboard, and fill or reduce the empty gap on tall screens",
+    "LOW: Make the passport name/team edit targets at least 44pt tall",
+    "LOW: Migrate the deprecated SkPath calls to Skia.PathBuilder"
+  ],
+  "critical_code_review_comments": [
+    "Fresh save default homeCourt is 'bandra_garden', so on a fresh save the court page already shows 'YOUR HOME COURT' and the ribbon. With only one unlocked court the toggle cannot be seen to change state (setHomeCourt returns false). This is by design, but the review request expected a toggle from MAKE HOME COURT.",
+    "Book.tsx turn(): the pan onEnd calls runOnJS(turn) with a closure over index/busy. This works on web (verified both directions), but Pressable children are not coordinated with the pan gesture.",
+    "No deprecated expo-av / expo-barcode-scanner / expo-background-fetch in package.json. Safe-area handling uses useSafeAreaInsets."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (no backend)", "frontend": "about 93% (all 7 requested flows pass; 1 HIGH bug and 1 MEDIUM bug found)"},
+  "seed_data_creation": "None. Only the browser's localStorage was used, cleared per run, with TEST_ names.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "No backend. Each browser_automation call gets a fresh context: do localStorage.clear()+reload, then wait 2.5s on choose-player-screen before LET'S PLAY. To swipe passport pages, use mouse down/move/up inside the viewport (starting at x=60 or x=300, y=300); moving off-screen fails. ?page=N deep-links passport pages. DEV jump: /career -> dev-jump-N -> play-match -> talk-screen; read dialogue-speaker/dialogue-text after about 2.5s, then tap dialogue-tap. When filtering country-sheet options, exclude country-close.",
+  "rca_of_issue": "Swipe bug: GestureDetector(Pan) wraps the page, while the buttons are RN Pressables with their own responder. On web the RN responder does not get cancelled when the RNGH pan activates, so the pointerup completes the press and the page turns at the same time. Repro: passport?page=2, mouse down on the right part of TRAIN HERE, drag 120px left, release. The page turns to 3 and then navigates to /match?mode=training."
+}
