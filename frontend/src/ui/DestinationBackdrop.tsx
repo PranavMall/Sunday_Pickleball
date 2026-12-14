@@ -16,6 +16,7 @@ const BY_PATH: Record<string, number> = {
   "/training": BG_HOME,
   "/quickplay": BG_HOME,
   "/career": BG_CAREER,
+  "/passport": BG_CAREER,
   "/team": BG_CAREER,
   "/records": BG_HOME,
   "/daily": BG_HOME,

@@ -554,6 +554,44 @@ async function release12B() {
   ok(sb.doc.player.body === "man1" && sb.doc.player.skin !== "medium" && sb.doc.player.shirt === "teal" && sb.doc.player.country === "IN", "R12: invalid skin / shirt / country fall back");
 }
 
+// Release 12 Part C: Passport pages, stamps, home court, Passport play pays like Quick Play.
+async function release12C() {
+  const { passportPages, courtUnlocked } = await import("../meta/passport");
+  const { buildSetup } = await import("../meta/matchSetup");
+  const ids = CAREER_MATCH_IDS as readonly string[];
+  const count = (n: number) => passportPages(ids.slice(0, n) as string[]).length;
+  const want = (n: number) => {
+    const open = ["bandra_garden", "mumbai_local", "nashik", "mahabaleshwar", "pune", "maharashtra_night"].filter((c) => courtUnlocked(c as any, ids.slice(0, n) as string[])).length;
+    return 1 + open + Math.ceil((6 - open) / 4);
+  };
+  ok(count(0) === want(0) && count(0) === 4, "R12: fresh save = 1 + 1 court + ceil(5/4) = 4 pages");
+  ok(count(3) === want(3) && count(3) === 4, "R12: after Match 3 = 1 + 2 + 1 = 4 pages");
+  ok(count(12) === 7, "R12: after Match 12 = 1 + 6 = 7 pages");
+  ok(!courtUnlocked("mumbai_local", ids.slice(0, 2) as string[]) && courtUnlocked("mumbai_local", ids.slice(0, 3) as string[]) && courtUnlocked("pune", ids.slice(0, 10) as string[]), "R12: a court unlocks when its first match is playable");
+  const mem = new Map<string, string>();
+  const s = new MetaStore({ getItem: async (k) => mem.get(k) ?? null, setItem: async (k, v) => void mem.set(k, v) }, () => 0.5);
+  const day1 = new Date(2026, 11, 10, 15).getTime();
+  await s.load(day1);
+  ok(s.doc.passport.homeCourt === "bandra_garden" && Object.keys(s.doc.passport.stamps).length === 0, "R12: passport default (no stamps, home Bandra)");
+  ok(buildSetup({ mode: "quick", difficulty: "CLUB" }, 1, s.doc as any).config.court === "bandra_garden" && buildSetup({ mode: "training" }, 1, s.doc as any).config.court === "bandra_garden", "R12: Quick Play / Training start on the home court (Bandra by default)");
+  s.completeMatch({ matchId: "q1", kind: "quick", won: false, court: "pune" }, day1);
+  ok(!s.doc.passport.stamps.pune, "R12: a loss sets no stamp");
+  const c0 = s.doc.coins;
+  const o = s.completeMatch({ matchId: "q2", kind: "quick", won: true, court: "pune" }, day1);
+  ok(s.doc.passport.stamps.pune === "2026-12-10" && o.stamp === "pune", "R12: first win at a court (Quick Play) stamps it with that day's date");
+  ok(s.doc.coins - c0 === 40 && s.doc.daily.quick === 2, "R12: Passport PLAY pays exactly Quick Play's +40 and counts in its daily cap");
+  s.completeMatch({ matchId: "q3", kind: "quick", won: true, court: "pune" }, new Date(2026, 11, 11, 15).getTime());
+  ok(s.doc.passport.stamps.pune === "2026-12-10", "R12: a stamp is set once");
+  s.completeMatch({ matchId: "t1", kind: "training", won: true, court: "nashik" }, day1);
+  ok(!!s.doc.passport.stamps.nashik, "R12: any mode (Training) stamps");
+  ok(s.setHomeCourt("pune") && !s.setHomeCourt("pune") && s.doc.passport.homeCourt === "pune", "R12: MAKE HOME COURT sets one home court");
+  ok(buildSetup({ mode: "quick", difficulty: "PRO" }, 1, s.doc as any).config.court === "pune" && buildSetup({ mode: "training" }, 1, s.doc as any).config.court === "pune" && buildSetup({ mode: "quick", difficulty: "PRO", court: "nashik" }, 1, s.doc as any).config.court === "nashik", "R12: Quick Play / Training then start there; Passport PLAY uses its court");
+  await s.flush();
+  const again = new MetaStore({ getItem: async (k) => mem.get(k) ?? null, setItem: async (k, v) => void mem.set(k, v) });
+  await again.load(day1);
+  ok(again.doc.passport.homeCourt === "pune" && again.doc.passport.stamps.pune === "2026-12-10", "R12: passport survives a reload");
+}
+
 // Release 11 Part B: settings.usageData + old saves.
 async function release11B() {
   const { s, mem } = await fresh();
@@ -675,6 +713,7 @@ async function release11D() {
   await sessionD();
   commit9();
   await release12B();
+  await release12C();
   console.log(`=== PHASE 1C RESULT: ${pass} passed, ${fail} failed ===`);
   if (fail) process.exitCode = 1;
 })();

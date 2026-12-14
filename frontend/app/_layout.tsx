@@ -54,6 +54,7 @@ export default function RootLayout() {
               <Stack.Screen name="team" options={DEST} />
               <Stack.Screen name="training" options={DEST} />
               <Stack.Screen name="records" options={DEST} />
+              <Stack.Screen name="passport" options={DEST} />
               <Stack.Screen name="choose-player" options={{ gestureEnabled: false, contentStyle: { backgroundColor: "#FBF4E2" } }} />
               <Stack.Screen name="daily" options={{ contentStyle: { backgroundColor: "transparent" } }} />
               <Stack.Screen name="privacy" options={{ contentStyle: { backgroundColor: "transparent" } }} />

@@ -53,6 +53,25 @@ export const COURT_NAMES: Record<CourtId, string> = {
   maharashtra_night: "Marine Drive Night Court",
 };
 export const QUICK_PLAY_COURT: CourtId = "bandra_garden";
+export const isCourtId = (c: unknown): c is CourtId => typeof c === "string" && c in COURT_NAMES;
+// Career order of the courts (Passport pages).
+export const COURT_ORDER: CourtId[] = ["bandra_garden", "mumbai_local", "nashik", "mahabaleshwar", "pune", "maharashtra_night"];
+// The court's witty line (Passport).
+export const COURT_WITTY: Record<CourtId, string> = {
+  bandra_garden: "The bougainvillea has seen more lobs than the gardener.",
+  mumbai_local: "The 8:12 rolls past every rally. It has never once called a let.",
+  nashik: "Vines on three sides of the court. The ball has visited all of them.",
+  mahabaleshwar: "Mist at the baseline. Strawberries at the fence. Focus.",
+  pune: "A fast court with strong opinions about your footwork.",
+  maharashtra_night: "Floodlights, sea breeze, and a crowd that remembers every miss.",
+};
+// The stage trophy whose final is played on that court (sprites.ts TROPHY_BY_STAGE keys).
+export const COURT_TROPHY: Partial<Record<CourtId, "community" | "local" | "tour" | "district">> = {
+  bandra_garden: "community",
+  mumbai_local: "local",
+  mahabaleshwar: "tour",
+  maharashtra_night: "district",
+};
 
 // Quick Play pays Coins only (doubles and 1v1, every level), for the first
 // dailyCap matches of each local day; after that it is free play (no Coins).

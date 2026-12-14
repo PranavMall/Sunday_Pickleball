@@ -100,6 +100,7 @@ export interface SaveDoc {
   settings: { haptics: boolean; usageData: boolean };
   tutorial: { done: boolean; hidden: boolean; steps: string[]; doneAt?: number; careerPrompted: boolean };
   dailyChallenge: { wins: string[] }; // Daily challenge: local dates won (last 14)
+  passport: { stamps: Record<string, string>; homeCourt: string }; // R12 Part C: court → "YYYY-MM-DD" of the first win there
   player: PlayerLook; // R12: your body / skin / shirt / country (chosen once on the picker)
   rewardIds: string[]; // every applied rewardId (idempotency)
   ledger: LedgerEntry[]; // recent history (LEDGER_KEEP)
@@ -124,6 +125,7 @@ export interface MatchOutcome {
   events: string[];
   capped?: boolean; // training/scrimmage/quick after the daily cap
   tries?: number; // Career: plays of this match so far (this one included)
+  stamp?: string; // Passport: the court stamped by this win
   dailyFirst?: boolean; // daily: this win was the first of its day (+80 Coins)
   // Result-screen data, all taken from this match's ledger entries.
   coins?: CurrencyTile; // only when Coins changed
@@ -204,6 +206,7 @@ export function freshSave(now: number, rand: () => number = Math.random): SaveDo
     settings: { haptics: true, usageData: true },
     tutorial: { done: false, hidden: false, steps: [], careerPrompted: false },
     dailyChallenge: { wins: [] },
+    passport: { stamps: {}, homeCourt: "bandra_garden" },
     player: { body: DEFAULT_BODY, skin: DEFAULT_SKIN, shirt: DEFAULT_SHIRT, country: isCountryCode(region()) ? region() : "IN", joinedAt: dayKeyOf(now), chosen: false },
     rewardIds: [],
     ledger: [],
@@ -283,6 +286,10 @@ export function sanitiseSave(raw: unknown, now: number, rand: () => number = Mat
     inboxRead: strArr(r.inboxRead),
     settings: { haptics: !(r.settings && typeof r.settings === "object" && r.settings.haptics === false), usageData: !(r.settings && typeof r.settings === "object" && r.settings.usageData === false) },
     tutorial: tutorialOf(r.tutorial),
+    passport: {
+      stamps: Object.fromEntries(Object.entries(r.passport?.stamps && typeof r.passport.stamps === "object" ? r.passport.stamps : {}).filter(([k, v]) => k in COURT_NAMES && typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v))) as Record<string, string>,
+      homeCourt: typeof r.passport?.homeCourt === "string" && r.passport.homeCourt in COURT_NAMES ? r.passport.homeCourt : base.passport.homeCourt,
+    },
     player: sanitisePlayer(r.player, base.player, isCountryCode),
     dailyChallenge: { wins: strArr(r.dailyChallenge?.wins).filter((k: string) => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort().slice(-14) },
     rewardIds: strArr(r.rewardIds),
@@ -383,6 +390,16 @@ export class MetaStore {
     const d = this.doc as SaveDoc;
     d.player = sanitisePlayer({ ...d.player, ...look, chosen: true }, d.player, isCountryCode);
     this.save();
+  }
+
+  // Passport → MAKE HOME COURT (one at a time).
+  setHomeCourt(court: string): boolean {
+    const d = this.doc as SaveDoc;
+    if (!(court in COURT_NAMES) || d.passport.homeCourt === court) return false;
+    d.passport.homeCourt = court;
+    this.save();
+    analytics.track("home_court_set", { court });
+    return true;
   }
 
   // Settings → Vibration (never written during a rally).
@@ -539,6 +556,12 @@ export class MetaStore {
     out.applied = true;
     const d = this.docState!;
     const nextBefore = d.career.nextMatchId; // the level cap in force when the match was played
+    // Passport stamp: the first win at a court, in any mode, with that local date.
+    if (m.won && m.court && m.court in COURT_NAMES && !d.passport.stamps[m.court]) {
+      d.passport.stamps[m.court] = dayKeyOf(now);
+      out.stamp = m.court;
+      analytics.track("stamp_awarded", { court: m.court });
+    }
     const src: Source = { sourceType: m.kind, sourceId: m.careerMatchId ?? m.matchId };
     const entries: LedgerEntry[] = [];
     const give = (key: string, currency: Currency, amount: number, target?: string): number => {

@@ -1,4 +1,4 @@
-// The one shared bottom bar (wooden style): Team · Passport · Home · Locker · Records.
+// The one shared bottom bar (wooden style): Team · Career · Home · Passport · Locker.
 // Home is a raised round gold button in the middle. Sits on the existing
 // Stack: switching places REPLACES the screen, so only one is mounted at a time.
 import { Ionicons } from "@react-native-vector-icons/ionicons";
@@ -11,14 +11,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { UI, type IoniconName } from "./kit";
 
-export type Destination = "team" | "passport" | "home" | "locker" | "records";
+export type Destination = "team" | "career" | "home" | "passport" | "locker" | "records";
 
-const ITEMS: { key: Destination; label: string; icon: IoniconName; path?: "/" | "/career" | "/team" | "/records" }[] = [
+// Records left the bar in R12 (it opens from the Passport); /records stays a screen.
+export const ITEMS: { key: Destination; label: string; icon: IoniconName; path?: "/" | "/career" | "/team" | "/passport" }[] = [
   { key: "team", label: "Team", icon: "people", path: "/team" },
-  { key: "passport", label: "Passport", icon: "map", path: "/career" },
+  { key: "career", label: "Career", icon: "trophy", path: "/career" },
   { key: "home", label: "Home", icon: "home", path: "/" },
+  { key: "passport", label: "Passport", icon: "map", path: "/passport" },
   { key: "locker", label: "Locker", icon: "shirt" },
-  { key: "records", label: "Records", icon: "ribbon", path: "/records" },
 ];
 
 export const BAR_HEIGHT = 74;

@@ -108,7 +108,7 @@ export default function Home() {
             testID="menu-profile"
             accessibilityRole="button"
             accessibilityLabel={`Profile: ${playerName}, Team ${identity?.teamName ?? ""}`}
-            onPress={() => router.push("/profile")}
+            onPress={() => router.replace("/passport")}
             style={({ pressed }) => [pressed && { opacity: 0.85 }]}
           >
             <Card style={styles.banner}>
@@ -130,7 +130,7 @@ export default function Home() {
 
         <View style={styles.cards}>
           <Card style={styles.careerCard} testID="career-card">
-            <Pressable testID="career-card-open" accessibilityRole="button" accessibilityLabel="Open Passport" onPress={() => router.replace("/career")}>
+            <Pressable testID="career-card-open" accessibilityRole="button" accessibilityLabel="Open Career" onPress={() => router.replace("/career")}>
               <View style={styles.cRow}>
                 <Image source={TROPHY_BY_STAGE[m.stageKey] ?? TROPHY_BY_STAGE.community} style={styles.trophy} contentFit="contain" />
                 <View style={{ flex: 1, marginLeft: 8 }}>

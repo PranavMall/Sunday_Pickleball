@@ -155,7 +155,7 @@ ok(JSON.stringify(rosterStatus(matz(1200, { signable: true }), "matz")) === JSON
   const barSrc = fs3.readFileSync(path3.join(__dirname, "../../../src/ui/DestinationBar.tsx"), "utf8");
   const items = barSrc.slice(barSrc.indexOf("const ITEMS"), barSrc.indexOf("];", barSrc.indexOf("const ITEMS")));
   const labels = [...items.matchAll(/label: "(\w+)"/g)].map((m: any) => m[1]);
-  ok(labels.join() === "Team,Passport,Home,Locker,Records" && labels[2] === "Home" && !labels.includes("Training") && !labels.includes("Career"), "DestinationBar: Team · Passport · Home · Locker · Records, Home in the middle");
+  ok(labels.join() === "Team,Career,Home,Passport,Locker" && labels[2] === "Home" && !labels.includes("Training") && !labels.includes("Records"), "DestinationBar (R12): Team · Career · Home · Passport · Locker, Home in the middle");
   const cv = (n: number) => homeCareerView({ career: { cleared: CAREER_MATCH_IDS.slice(0, n) as any, nextMatchId: CAREER_MATCH_IDS[Math.min(n, 11)], firstClearWins: n, firstClearLosses: 0, trophies: {}, talkSeen: [] } });
   ok(cv(0).button === "START CAREER", "Home card: START CAREER with nothing cleared");
   ok(cv(8).button === "PLAY MATCH 9" && cv(8).title === "Match 9 · Final", "Home card: PLAY MATCH 9 with Matches 1–8 cleared");
@@ -394,6 +394,21 @@ ok(JSON.stringify(rosterStatus(matz(1200, { signable: true }), "matz")) === JSON
   ok(L.LOOK_KEYS.every((k: string) => ["player_", "chip_", "portrait_player_"].every((p) => fs.existsSync(path.join(imgs, `${p}${k}.png`)))), "R12: every body × skin has a sheet, chip and portrait");
   const bar = fs.readFileSync(path.resolve(__dirname, "../../ui/DestinationBar.tsx"), "utf8");
   ok(bar.includes('"/choose-player?from=locker"') && !bar.includes("coming soon"), "R12: the Locker tab is active (opens Your player)");
+}
+
+// Release 12 Part C: bottom bar, court data.
+{
+  const eq = (a: unknown, b: unknown, m: string) => ok(JSON.stringify(a) === JSON.stringify(b), `${m} (got ${JSON.stringify(a)})`);
+  const fs = require("fs") as typeof import("fs");
+  const path = require("path") as typeof import("path");
+  const bar = fs.readFileSync(path.resolve(__dirname, "../../ui/DestinationBar.tsx"), "utf8");
+  const items = [...bar.matchAll(/\{ key: "(\w+)", label: "(\w+)", icon: "([\w-]+)"(?:, path: "([^"]+)")? \}/g)].map((m) => `${m[2]}:${m[3]}:${m[4] ?? ""}`);
+  eq(items, ["Team:people:/team", "Career:trophy:/career", "Home:home:/", "Passport:map:/passport", "Locker:shirt:"], "R12: bar order + icons (Team · Career · Home · Passport · Locker), Records left the bar");
+  ok(!bar.includes("locked") && bar.includes("/choose-player?from=locker"), "R12: Locker is active");
+  const E = require("../meta/economyConfig");
+  ok(E.COURT_ORDER.length === 6 && E.COURT_ORDER.every((c: string) => typeof E.COURT_WITTY[c] === "string" && E.COURT_WITTY[c].length > 10), "R12: every court has a witty line");
+  eq(Object.entries(E.COURT_TROPHY).map(([c, t]) => `${c}:${t}`), ["bandra_garden:community", "mumbai_local:local", "mahabaleshwar:tour", "maharashtra_night:district"], "R12: trophies sit on the four courts listed");
+  ok(E.STAGE_NAMES.community === "Community Cup" && E.STAGE_NAMES.local === "Mumbai Local Series" && E.STAGE_NAMES.tour === "Maharashtra Tour" && E.STAGE_NAMES.district === "Maharashtra Championship", "R12: trophy names by STAGE_NAMES");
 }
 
 export function report() {

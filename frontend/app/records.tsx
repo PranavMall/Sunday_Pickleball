@@ -1,6 +1,6 @@
 // RECORDS (tab): Trophies · Stats · History. No title: the segmented control
 // sits at the top. The last tab used is remembered for the session only.
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -9,7 +9,7 @@ import { HistoryBody } from "@/src/ui/HistoryBody";
 import { DestinationScreen } from "@/src/ui/DestinationScreen";
 import { StatsBody } from "@/src/ui/HeaderActions";
 import { Text } from "@/src/ui/Text";
-import { Card, UI } from "@/src/ui/kit";
+import { Card, IconSquare, UI } from "@/src/ui/kit";
 import { useSave } from "@/src/ui/useSave";
 
 type Tab = "trophies" | "stats" | "history";
@@ -24,6 +24,7 @@ export default function Records() {
   const { tab: param } = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(() => (TABS.some((t) => t.key === param) ? (param as Tab) : lastTab));
   const { save } = useSave();
+  const router = useRouter();
   const pick = (t: Tab) => {
     lastTab = t;
     setTab(t);
@@ -34,6 +35,8 @@ export default function Records() {
       active="records"
       testID="records-screen"
       header={
+        <>
+        <IconSquare testID="back-button" icon="chevron-back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/passport"))} />
         <View style={styles.track} testID="records-tabs">
           {TABS.map((t) => (
             <Pressable key={t.key} testID={`records-tab-${t.key}`} accessibilityRole="tab" accessibilityState={{ selected: tab === t.key }} onPress={() => pick(t.key)} style={[styles.seg, tab === t.key && styles.segSel]}>
@@ -41,6 +44,7 @@ export default function Records() {
             </Pressable>
           ))}
         </View>
+        </>
       }
     >
       {tab === "trophies" ? <CabinetBody save={save} /> : null}
