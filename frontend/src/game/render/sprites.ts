@@ -50,6 +50,7 @@ export const RIVAL_SHEETS: Record<string, number> = {
   rival_woman1_pun: require("@/assets/images/rival_woman1_pun.png"),
   rival_woman2_gat: require("@/assets/images/rival_woman2_gat.png"),
   rival_man2_gat: require("@/assets/images/rival_man2_gat.png"),
+  rival_qt_front: require("@/assets/images/rival_qt_front.png"),
 };
 
 // Stage trophies (pop-up + Home Career card).
@@ -65,6 +66,7 @@ export const PORTRAITS: Record<string, number> = {
   anli: require("@/assets/images/portrait_anli.png"),
   upsi: require("@/assets/images/portrait_upsi.png"),
   matz: require("@/assets/images/portrait_matz.png"),
+  qt: require("@/assets/images/portrait_qt.png"),
 };
 
 // Sheet load status, read by the DEV overlay (kept here, outside the Skia
@@ -102,8 +104,9 @@ export const FACES: Record<string, number> = {
   face_woman1_pun: require("@/assets/images/face_woman1_pun.png"),
   face_woman2_gat: require("@/assets/images/face_woman2_gat.png"),
   face_man2_gat: require("@/assets/images/face_man2_gat.png"),
+  face_qt: require("@/assets/images/face_qt.png"),
 };
-export const faceKeyOf = (look: string) => look.replace(/^rival_/, "face_");
+export const faceKeyOf = (look: string) => (look === "rival_qt_front" ? "face_qt" : look.replace(/^rival_/, "face_"));
 // Partner faces (Badge): a portrait that fails is recorded here and shown in
 // the DEV overlay under the sprite line — never a silent fallback.
 const faceFails: Record<string, string> = {};

@@ -10,6 +10,7 @@ import { SheetCache } from "../render/sheetCache";
 import { buildSetup, careerSetup, quickPlaySetup } from "../meta/matchSetup";
 import { LESSON_IDS, TutorialRun, showMatch1Prompt, showTutorialCard, tutorialEvents } from "../meta/tutorial";
 import { analytics } from "../services/analytics";
+analytics.init(true); // app start with Usage data on
 
 let pass = 0;
 let fail = 0;
@@ -249,7 +250,7 @@ function commit9() {
   const src = fs.readFileSync(path.join(root, "src/game/render/sprites.ts"), "utf8");
   const block = src.slice(src.indexOf("export const RIVAL_SHEETS"), src.indexOf("};", src.indexOf("export const RIVAL_SHEETS")));
   const keys = new Set([...block.matchAll(/^\s+(rival_\w+):/gm)].map((m) => m[1]));
-  ok(keys.size === 26 && [...keys].every((k) => fs.existsSync(path.join(root, `assets/images/${k}.png`))), "26 RIVAL_SHEETS keys, each with its sheet file");
+  ok(keys.size === 27 && keys.has("rival_qt_front") && [...keys].every((k) => fs.existsSync(path.join(root, `assets/images/${k}.png`))), "27 RIVAL_SHEETS keys (R12: + rival_qt_front), each with its sheet file");
   const yes = () => true, no = () => false;
   const looksOf = (n: number, signed: (id: string) => boolean = no) => careerSetup(careerMatch(CAREER_MATCH_IDS[n - 1]), "anli", 1, signed).rivalLooks;
   ok(CAREER_MATCH_IDS.map(careerMatch).filter((m) => m.enabled).every((m) => { const l = careerSetup(m, "anli", 1).rivalLooks; return l.length === 2 && l.every((k) => keys.has(k)); }), "every enabled Career match resolves both looks to a RIVAL_SHEETS key");
@@ -516,6 +517,107 @@ async function release11A() {
   eq(human, 40, "R11: a fresh tutorial's first point is served by the human (40 seeds)");
 }
 
+// Release 12 Part B: the picker opens when it should; player survives a reload.
+async function release12B() {
+  const { pickerOpenMode, humanLookOf } = await import("../meta/playerLook");
+  const store = (m: Map<string, string>) => new MetaStore({ getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => void m.set(k, v) }, () => 0.5);
+  const fresh = store(new Map());
+  await fresh.load(Date.now());
+  const p0 = fresh.doc.player;
+  ok(p0.body === "woman1" && p0.skin === "medium" && p0.shirt === "teal" && p0.country === "IN" && /^\d{4}-\d{2}-\d{2}$/.test(p0.joinedAt) && p0.chosen === false, "R12: fresh save player defaults (woman1 · medium · teal · IN · today · chosen false)");
+  ok(pickerOpenMode(false, p0) === "first", "R12: a fresh save opens the picker before Home");
+  // An R11-shaped save (a name saved, no player field).
+  const old = new Map<string, string>();
+  const r11 = JSON.parse(JSON.stringify(fresh.doc));
+  delete r11.player;
+  old.set("pb.meta", JSON.stringify(r11));
+  const so = store(old);
+  await so.load(Date.now());
+  ok(so.doc.player.chosen === false && so.doc.player.body === "woman1", "R12: an old save without player gets the defaults and chosen: false");
+  ok(pickerOpenMode(true, so.doc.player) === "existing", "R12: an R11 save with a name opens the picker once (names prefilled, no Pick for me)");
+  const src = require("fs").readFileSync(require("path").join(__dirname, "../../../app/choose-player.tsx"), "utf8");
+  ok(src.includes('from === "first" ? (') && src.includes("testID=\"picker-random\"") && src.includes('from === "locker" ? "SAVE" : "LET\'S PLAY"'), "R12: Pick for me only on first launch; LET'S PLAY / SAVE wording");
+  so.setPlayer({ body: "man2", skin: "wheatish", shirt: "black", country: "AE" });
+  await so.flush();
+  ok(pickerOpenMode(true, so.doc.player) === null, "R12: after LET'S PLAY / SAVE it never opens again by itself");
+  const again = store(old);
+  await again.load(Date.now());
+  const p = again.doc.player;
+  ok(p.body === "man2" && p.skin === "wheatish" && p.shirt === "black" && p.country === "AE" && p.chosen === true && p.joinedAt === so.doc.player.joinedAt, "R12: player survives a reload");
+  eq(humanLookOf(p), { sheet: "player_man2_wheatish", shirt: "black" }, "R12: the match uses player_<body>_<skin> for the human");
+  const mt = require("fs").readFileSync(require("path").join(__dirname, "../../../app/match.tsx"), "utf8");
+  ok(mt.includes("humanLookOf(meta.loaded ? meta.doc.player : null)") && mt.includes("playerLook: humanLook"), "R12: match.tsx passes the save's look to the sprites");
+  // A skin the body does not offer falls back inside that body's skins.
+  const bad = new Map<string, string>([["pb.meta", JSON.stringify({ ...r11, player: { body: "man1", skin: "medium", shirt: "pink", country: "ZZ", joinedAt: "x", chosen: true } })]]);
+  const sb = store(bad);
+  await sb.load(Date.now());
+  ok(sb.doc.player.body === "man1" && sb.doc.player.skin !== "medium" && sb.doc.player.shirt === "teal" && sb.doc.player.country === "IN", "R12: invalid skin / shirt / country fall back");
+}
+
+// Release 12 Part C: Passport pages, stamps, home court, Passport play pays like Quick Play.
+async function release12C() {
+  const { passportPages, courtUnlocked } = await import("../meta/passport");
+  const { buildSetup } = await import("../meta/matchSetup");
+  const ids = CAREER_MATCH_IDS as readonly string[];
+  const count = (n: number) => passportPages(ids.slice(0, n) as string[]).length;
+  const want = (n: number) => {
+    const open = ["bandra_garden", "mumbai_local", "nashik", "mahabaleshwar", "pune", "maharashtra_night"].filter((c) => courtUnlocked(c as any, ids.slice(0, n) as string[])).length;
+    return 1 + open + Math.ceil((6 - open) / 4);
+  };
+  ok(count(0) === want(0) && count(0) === 4, "R12: fresh save = 1 + 1 court + ceil(5/4) = 4 pages");
+  ok(count(3) === want(3) && count(3) === 4, "R12: after Match 3 = 1 + 2 + 1 = 4 pages");
+  ok(count(12) === 7, "R12: after Match 12 = 1 + 6 = 7 pages");
+  ok(!courtUnlocked("mumbai_local", ids.slice(0, 2) as string[]) && courtUnlocked("mumbai_local", ids.slice(0, 3) as string[]) && courtUnlocked("pune", ids.slice(0, 10) as string[]), "R12: a court unlocks when its first match is playable");
+  const mem = new Map<string, string>();
+  const s = new MetaStore({ getItem: async (k) => mem.get(k) ?? null, setItem: async (k, v) => void mem.set(k, v) }, () => 0.5);
+  const day1 = new Date(2026, 11, 10, 15).getTime();
+  await s.load(day1);
+  ok(s.doc.passport.homeCourt === "bandra_garden" && Object.keys(s.doc.passport.stamps).length === 0, "R12: passport default (no stamps, home Bandra)");
+  ok(buildSetup({ mode: "quick", difficulty: "CLUB" }, 1, s.doc as any).config.court === "bandra_garden" && buildSetup({ mode: "training" }, 1, s.doc as any).config.court === "bandra_garden", "R12: Quick Play / Training start on the home court (Bandra by default)");
+  s.completeMatch({ matchId: "q1", kind: "quick", won: false, court: "pune" }, day1);
+  ok(!s.doc.passport.stamps.pune, "R12: a loss sets no stamp");
+  const c0 = s.doc.coins;
+  const o = s.completeMatch({ matchId: "q2", kind: "quick", won: true, court: "pune" }, day1);
+  ok(s.doc.passport.stamps.pune === "2026-12-10" && o.stamp === "pune", "R12: first win at a court (Quick Play) stamps it with that day's date");
+  ok(s.doc.coins - c0 === 40 && s.doc.daily.quick === 2, "R12: Passport PLAY pays exactly Quick Play's +40 and counts in its daily cap");
+  s.completeMatch({ matchId: "q3", kind: "quick", won: true, court: "pune" }, new Date(2026, 11, 11, 15).getTime());
+  ok(s.doc.passport.stamps.pune === "2026-12-10", "R12: a stamp is set once");
+  s.completeMatch({ matchId: "t1", kind: "training", won: true, court: "nashik" }, day1);
+  ok(!!s.doc.passport.stamps.nashik, "R12: any mode (Training) stamps");
+  ok(s.setHomeCourt("pune") && !s.setHomeCourt("pune") && s.doc.passport.homeCourt === "pune", "R12: MAKE HOME COURT sets one home court");
+  ok(buildSetup({ mode: "quick", difficulty: "PRO" }, 1, s.doc as any).config.court === "pune" && buildSetup({ mode: "training" }, 1, s.doc as any).config.court === "pune" && buildSetup({ mode: "quick", difficulty: "PRO", court: "nashik" }, 1, s.doc as any).config.court === "nashik", "R12: Quick Play / Training then start there; Passport PLAY uses its court");
+  await s.flush();
+  const again = new MetaStore({ getItem: async (k) => mem.get(k) ?? null, setItem: async (k, v) => void mem.set(k, v) });
+  await again.load(day1);
+  ok(again.doc.passport.homeCourt === "pune" && again.doc.passport.stamps.pune === "2026-12-10", "R12: passport survives a reload");
+}
+
+// Release 12 Part D: the QT arc.
+async function release12D() {
+  const E = await import("../meta/economyConfig");
+  const { buildSetup } = await import("../meta/matchSetup");
+  const { rosterStatus, discoveredPartners } = await import("../meta/team");
+  const mt = require("fs").readFileSync(require("path").join(__dirname, "../../../app/match.tsx"), "utf8");
+  ok(E.QT_COURTSIDE_MATCH === 10 && mt.includes("courtside: match.setup.careerId === CAREER_MATCH_IDS[QT_COURTSIDE_MATCH - 1]"), "R12: QT courtside appears in Match 10 only");
+  ok(Object.keys(E.AFTER_WIN_TALK).join() === "10,12" && mt.includes("outcome?.firstClear && nearWon"), "R12: the after-Match-10 line shows once (first-clear win only)");
+  const mem = new Map<string, string>();
+  const s = new MetaStore({ getItem: async (k) => mem.get(k) ?? null, setItem: async (k, v) => void mem.set(k, v) }, () => 0.5);
+  const now = Date.now();
+  await s.load(now);
+  s.devJumpTo(12);
+  ok(!s.doc.partners.qt?.signable && !discoveredPartners(s.doc).includes("qt"), "R12: QT not signable before winning Match 12");
+  s.completeMatch({ matchId: "m12l", kind: "career", won: false, careerMatchId: "mumbai.district.12", court: "maharashtra_night" }, now);
+  ok(!s.doc.partners.qt?.signable, "R12: a Match 12 loss does not unlock QT");
+  const o = s.completeMatch({ matchId: "m12w", kind: "career", won: true, careerMatchId: "mumbai.district.12", court: "maharashtra_night" }, now);
+  ok(!!s.doc.partners.qt?.signable && o.moments.some((m) => m.kind === "partner" && m.partnerId === "qt" && m.flag === "signable"), "R12: QT signable only after winning Match 12");
+  ok(E.SIGN_COST.qt === 1500, "R12: SIGN_COST.qt = rc qt_sign_cost (1500)");
+  s.grant("test:coins", "coins", 5000, { sourceType: "test", sourceId: "t" }, now);
+  const c0 = s.doc.coins;
+  ok(rosterStatus(s.doc, "qt").kind === "sign" && s.signPartner("qt", now) && c0 - s.doc.coins === 1500 && s.doc.partners.qt.signed && discoveredPartners(s.doc).includes("qt"), "R12: signing QT costs 1500 Coins and adds her to the Team grid");
+  const pressure = E.CAREER_MATCH_IDS.map((id) => !!buildSetup({ mode: "career", careerId: id }, 1, s.doc as any).config.humanRallyPressure);
+  ok(pressure.join() === "false,false,false,false,false,false,false,false,false,true,true,true", "R12: humanRallyPressure unchanged for Matches 10–12");
+}
+
 // Release 11 Part B: settings.usageData + old saves.
 async function release11B() {
   const { s, mem } = await fresh();
@@ -636,6 +738,9 @@ async function release11D() {
   await commit5();
   await sessionD();
   commit9();
+  await release12B();
+  await release12C();
+  await release12D();
   console.log(`=== PHASE 1C RESULT: ${pass} passed, ${fail} failed ===`);
   if (fail) process.exitCode = 1;
 })();

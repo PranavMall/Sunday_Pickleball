@@ -26,6 +26,7 @@ import { shareText } from "../meta/trophies";
 import { cueProbe } from "./smashCueProbe";
 import type { FaultEvent, FaultReason, Team } from "../sim/types";
 
+analytics.init(true); // app start with Usage data on
 let passed = 0;
 let failed = 0;
 export function ok(cond: boolean, name: string) {
@@ -95,7 +96,40 @@ export const suites: { name: string; run: () => void | Promise<void> }[] = [
   { name: "inboxDone", run: inboxDoneTests },
   { name: "release11", run: release11Tests },
   { name: "release11Smash", run: release11SmashTests },
+  { name: "release12A", run: release12ATests },
 ];
+
+// Release 12 Part A: usage data from the first event; Remote Config defaults.
+async function release12ATests() {
+  console.log("\n[Release 12 A: usage data gate, Remote Config]");
+  const { Analytics } = await import("../services/analytics");
+  const { rc, parseRc, RC_DEFAULTS, fetchIntervalMs } = await import("../services/remoteConfig");
+  const mock = (log: string[]) => ({ logEvent: (n: string) => void log.push("e:" + n), setEnabled: (on: boolean) => void log.push("enabled:" + on), setUserProperty: () => {}, logScreenView: (n: string) => void log.push("s:" + n) });
+  for (const on of [false, true]) {
+    const a = new Analytics();
+    const log: string[] = [];
+    a.setForwarder(mock(log));
+    a.screen("/"); // ScreenTracker fires before the save is read
+    a.track("app_open");
+    const before = log.length;
+    a.init(on);
+    a.screen("/career");
+    if (!on) ok(before === 0 && !log.some((x) => x.startsWith("e:") || x.startsWith("s:")), "usageData false: no event, screen view included, reaches the forwarder from app start");
+    else ok(before === 0 && log.join() === "enabled:true,s:/,e:app_open,s:/career" && log.filter((x) => x === "s:/").length === 1, "usageData true: the first screen view arrives once, after the save loads " + log.join());
+  }
+  // No native module: every key returns its default.
+  ok((Object.keys(RC_DEFAULTS) as (keyof typeof RC_DEFAULTS)[]).every((k) => rc.get(k) === RC_DEFAULTS[k]), "rc: no native module ⇒ every key returns its default");
+  await rc.init();
+  ok(rc.get("quick_daily_cap") === 7 && rc.get("qt_sign_cost") === 1500, "rc.init without the SDK: no throw, defaults stay");
+  ok(parseRc("career_win_coins", "abc") === 100 && parseRc("quick_win_coins", "-5") === 40 && parseRc("daily_win_coins", "") === 80 && parseRc("daily_win_coins", "120") === 120, "rc: a malformed value falls back to the default");
+  rc.setActiveForTest({ quick_win_coins: "abc" });
+  ok(rc.get("quick_win_coins") === 40, "rc: malformed activated value ⇒ default");
+  rc.setActiveForTest({});
+  const econ = await import("../meta/economyConfig");
+  eq(econ.humanPressureMatches(), ["mumbai.district.10", "mumbai.district.11", "mumbai.district.12"], "rc: human_pressure_matches parses to today's list");
+  ok(econ.QUICK_PLAY_REWARDS.winCoins === 40 && econ.QUICK_PLAY_REWARDS.lossCoins === 20 && econ.QUICK_PLAY_REWARDS.dailyCap === 7 && econ.CAREER_REWARDS.win.coins === 100 && econ.CAREER_REWARDS.win.fans === 20 && econ.CAREER_REWARDS.loss.coins === 35, "rc: economy reads the defaults through rc.get");
+  ok(fetchIntervalMs("store") === 43200000 && fetchIntervalMs("internal") === 300000, "rc: 12 h store / 5 min internal fetch interval");
+}
 
 // Drive a tutorial sim (TUTOR lobs) with a scripted human at the net until the
 // SMASH cue shows in a rally; returns the sim (or null).

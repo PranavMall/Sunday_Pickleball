@@ -110,7 +110,7 @@ ok(JSON.stringify(rosterStatus(matz(1200, { signable: true }), "matz")) === JSON
   }
   ok(CAREER_MATCHES.filter((m) => m.twist).map((m) => m.twist!.name).join() === "Quick fire,Head start,Comeback,Clutch,Long final", "twist names");
   ok(quickPlaySetup("CLUB", false, "anli", 1).config.startingScore === undefined && trainingSetup("training", "anli", 1).config.startingScore === undefined, "Quick Play / Training have no twist");
-  ok(CAREER_MATCHES.every((m) => { const l = MATCH_TALK[m.number]; return !!l && l.length >= 4 && l.length <= 6 && l.every((x) => ["R", "P", "Y"].includes(x.speaker) && x.text.length > 0); }), "every Career match has 4–6 MATCH_TALK lines with speaker R / P / Y");
+  ok(CAREER_MATCHES.every((m) => { const l = MATCH_TALK[m.number]; return !!l && l.length >= 4 && l.length <= (m.number === 10 ? 7 : 6) && l.every((x) => ["R", "P", "Y", "Q"].includes(x.speaker) && x.text.length > 0); }), "every Career match has 4–6 MATCH_TALK lines (Match 10: 7 with QT) with speaker R / P / Y / Q");
   ok(MATCH_TALK[5][0].text === "Sorry, sorry! Western Express traffic. A wedding procession had right of way." && MATCH_TALK[12].length === 5, "talk text as written");
   const fs = require("fs");
   const path = require("path");
@@ -118,7 +118,7 @@ ok(JSON.stringify(rosterStatus(matz(1200, { signable: true }), "matz")) === JSON
   const spr = fs.readFileSync(path.join(root, "src/game/render/sprites.ts"), "utf8");
   const looks = new Set<string>();
   for (const m of CAREER_MATCHES) for (const sg of [() => false, () => true]) { const r = talkRival(m, sg); if (r.look) looks.add(r.look); for (const l of careerSetup(m, "anli", 1, sg).rivalLooks) if (!/_(upsi|matz)_front$/.test(l)) looks.add(l); }
-  const missing = [...looks].filter((l) => { const k = l.replace(/^rival_/, "face_"); return !spr.includes(`  ${k}: require("@/assets/images/${k}.png")`) || !fs.existsSync(path.join(root, `assets/images/${k}.png`)); });
+  const missing = [...looks].filter((l) => { const k = l === "rival_qt_front" ? "face_qt" : l.replace(/^rival_/, "face_"); return !spr.includes(`  ${k}: require("@/assets/images/${k}.png")`) || !fs.existsSync(path.join(root, `assets/images/${k}.png`)); });
   ok(looks.size === 24 && missing.length === 0, `every look used by Career has a face_ asset (${looks.size} looks; missing ${missing.join(",") || "none"})`);
   ok(talkRival(careerMatch("mumbai.local.05"), () => false).partnerId === "matz" && talkRival(careerMatch("mumbai.local.05"), () => true).look === "rival_man1_juh", "Match 5 talk: Matz portrait unless signed (then the reserve's face)");
   ok(showTalk({ cleared: [], talkSeen: [] }, "mumbai.local.05") && !showTalk({ cleared: ["mumbai.local.05"], talkSeen: [] }, "mumbai.local.05") && !showTalk({ cleared: [], talkSeen: ["mumbai.local.05"] }, "mumbai.local.05"), "talk shows on first play only (skipped on a replay / once seen)");
@@ -155,7 +155,7 @@ ok(JSON.stringify(rosterStatus(matz(1200, { signable: true }), "matz")) === JSON
   const barSrc = fs3.readFileSync(path3.join(__dirname, "../../../src/ui/DestinationBar.tsx"), "utf8");
   const items = barSrc.slice(barSrc.indexOf("const ITEMS"), barSrc.indexOf("];", barSrc.indexOf("const ITEMS")));
   const labels = [...items.matchAll(/label: "(\w+)"/g)].map((m: any) => m[1]);
-  ok(labels.join() === "Team,Passport,Home,Locker,Records" && labels[2] === "Home" && !labels.includes("Training") && !labels.includes("Career"), "DestinationBar: Team · Passport · Home · Locker · Records, Home in the middle");
+  ok(labels.join() === "Team,Career,Home,Passport,Locker" && labels[2] === "Home" && !labels.includes("Training") && !labels.includes("Records"), "DestinationBar (R12): Team · Career · Home · Passport · Locker, Home in the middle");
   const cv = (n: number) => homeCareerView({ career: { cleared: CAREER_MATCH_IDS.slice(0, n) as any, nextMatchId: CAREER_MATCH_IDS[Math.min(n, 11)], firstClearWins: n, firstClearLosses: 0, trophies: {}, talkSeen: [] } });
   ok(cv(0).button === "START CAREER", "Home card: START CAREER with nothing cleared");
   ok(cv(8).button === "PLAY MATCH 9" && cv(8).title === "Match 9 · Final", "Home card: PLAY MATCH 9 with Matches 1–8 cleared");
@@ -233,6 +233,7 @@ ok(JSON.stringify(rosterStatus(matz(1200, { signable: true }), "matz")) === JSON
   const path = require("path") as typeof import("path");
   const root = path.resolve(__dirname, "../../..");
   const { analytics } = require("../services/analytics");
+  analytics.init(true); // app start with Usage data on
   const { gameEvents } = require("../meta/events");
   const { tutorialEvents } = require("../meta/tutorial");
   const got: { n: string; p: Record<string, unknown> }[] = [];
@@ -277,13 +278,13 @@ ok(JSON.stringify(rosterStatus(matz(1200, { signable: true }), "matz")) === JSON
   ok(eas.build.development.env.EXPO_PUBLIC_BUILD_TYPE === "internal" && eas.build.preview.env.EXPO_PUBLIC_BUILD_TYPE === "internal" && eas.build.production.env.EXPO_PUBLIC_BUILD_TYPE === "store", "R11: build_type per profile");
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   const rnfb = Object.entries(pkg.dependencies).filter(([k]) => k.startsWith("@react-native-firebase/"));
-  ok(rnfb.length === 3 && new Set(rnfb.map(([, v]) => v)).size === 1 && /^\d+\.\d+\.\d+$/.test(String(rnfb[0][1])) && String(rnfb[0][1]).startsWith("27."), "R11: @react-native-firebase/* on one exact v27 version");
+  ok(rnfb.length === 4 && new Set(rnfb.map(([, v]) => v)).size === 1 && /^\d+\.\d+\.\d+$/.test(String(rnfb[0][1])) && String(rnfb[0][1]).startsWith("27."), "R11+R12: @react-native-firebase/* (4, with remote-config) on one exact v27 version");
   ok(!!pkg.dependencies["expo-dev-client"] && !!pkg.dependencies["react-native-purchases"] && pkg.dependencies.expo.startsWith("57."), "R11: dev client + RevenueCat, still SDK 57");
 }
 
 // Release 11 Part C: rally pressure (Matches 10–12) + "It's to 15" pill.
 {
-  const { HUMAN_PRESSURE_MATCHES } = require("../meta/economyConfig");
+  const HUMAN_PRESSURE_MATCHES = require("../meta/economyConfig").humanPressureMatches();
   const { To15Pill } = require("../meta/to15");
   function play(sim: GameSimulation, style: string, n: number) {
     if (sim.humanSmashWindow()) return sim.submitSwipe({ dx: 20, dy: -150, power: 0.7, tap: false, speed: 1600 });
@@ -350,6 +351,79 @@ ok(JSON.stringify(rosterStatus(matz(1200, { signable: true }), "matz")) === JSON
   ok(w.map((x: any) => `${x.label}:${x.state}`).join() === "MON:won,TUE:won,WED:missed,THU:won,FRI:today,SAT:future,SUN:future" && w[4].date === 20, "R11: week strip won / missed / today / future");
   ok(weekStrip(now, ["2026-11-20"])[4].state === "won", "R11: today won → ✓");
   ok(timeLeftText(now) === "6h 12m left", "R11: time left until local midnight");
+}
+
+// Release 12 Part A: version, build config, packages, Skia web loader.
+{
+  const fs = require("fs") as typeof import("fs");
+  const path = require("path") as typeof import("path");
+  const root = path.resolve(__dirname, "../../..");
+  const read = (f: string) => JSON.parse(fs.readFileSync(path.join(root, f), "utf8"));
+  ok(read("app.json").expo.version === "0.12.0", "R12: app.json version 0.12.0");
+  ok(read("eas.json").build.preview.autoIncrement === true, "R12: eas.json preview autoIncrement");
+  ok(read("firebase.json")["react-native"].analytics_auto_collection_enabled === false, "R12: firebase.json turns auto-collection off");
+  ok(!fs.existsSync(path.join(root, "package-lock.json")), "R12: package-lock.json gone");
+  const pkg = read("package.json").dependencies as Record<string, string>;
+  const fb = Object.keys(pkg).filter((k) => k.startsWith("@react-native-firebase/"));
+  ok(fb.length >= 4 && fb.includes("@react-native-firebase/remote-config") && new Set(fb.map((k) => pkg[k])).size === 1, "R12: every @react-native-firebase/* version identical " + fb.map((k) => pkg[k]).join());
+  const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e: any) => (["node_modules", "__tests__"].includes(e.name) ? [] : e.isDirectory() ? walk(path.join(d, e.name)) : /\.(tsx?|jsx?)$/.test(e.name) ? [path.join(d, e.name)] : []));
+  const loaders = [...walk(path.join(root, "src")), ...walk(path.join(root, "app"))].filter((f) => fs.readFileSync(f, "utf8").includes("react-native-skia/lib/module/web"));
+  ok(loaders.length === 1 && loaders[0].endsWith("CourtRenderer.web.tsx"), "R12: only CourtRenderer.web.tsx imports the Skia web loader " + loaders.join());
+}
+
+// Release 12 Part B: bodies, skins, shirts, recolour, countries.
+{
+  const eq = (a: unknown, b: unknown, m: string) => ok(JSON.stringify(a) === JSON.stringify(b), `${m} (got ${JSON.stringify(a)})`);
+  const L = require("../meta/playerLook");
+  const C = require("../meta/countries");
+  eq(L.PLAYER_BODIES.map((b: any) => `${b.id}:${b.skins.join("/")}`), ["man1:fair/wheatish/dark", "woman1:fair/medium/dark", "man2:fair/wheatish/medium", "woman2:wheatish/medium/dark"], "R12: skins per body exactly as listed");
+  const rivalSkin: Record<string, string> = { man1: "medium", woman1: "wheatish", man2: "dark", woman2: "fair" };
+  ok(L.PLAYER_BODIES.every((b: any) => !b.skins.includes(rivalSkin[b.id])), "R12: the rival version's skin is never offered");
+  eq(L.SHIRT_COLORS.map((c: any) => `${c.id}${c.hex}`), ["blue#2F6FDE", "red#D9483B", "teal#1FA39A", "orange#F28C28", "purple#7B4FC9", "yellow#F2C230", "green#2E9E4F", "black#2B2B2B"], "R12: 8 shirt colours in order");
+  const px = [0xe0, 0x21, 0x8a, 255, 0x00, 0xb7, 0xeb, 255, 0xa6, 0xe2, 0x2e, 255, 0x12, 0x34, 0x56, 255, 0xe1, 0x22, 0x8b, 255, 0xe0, 0x21, 0x8a, 0];
+  const out = Array.from(L.recolorPixels(px, { shirt: "#2F6FDE", shorts: "#1F2F4A", paddle: "#F3E6C8" }));
+  eq(out, [0x2f, 0x6f, 0xde, 255, 0x1f, 0x2f, 0x4a, 255, 0xf3, 0xe6, 0xc8, 255, 0x12, 0x34, 0x56, 255, 0x2f, 0x6f, 0xde, 255, 0xe0, 0x21, 0x8a, 0], "R12: recolorKeys maps each key to its target, leaves a non-key colour (and transparent pixels) unchanged");
+  const fs = require("fs") as typeof import("fs");
+  const path = require("path") as typeof import("path");
+  const rec = fs.readFileSync(path.resolve(__dirname, "../render/recolor.ts"), "utf8");
+  ok(rec.includes("KEY_COLORS.shirt") && rec.includes("KEY_TOLERANCE") && L.KEY_TOLERANCE === 0.02 && L.KEY_COLORS.shirt === "#E0218A" && L.KEY_COLORS.shorts === "#00B7EB" && L.KEY_COLORS.paddle === "#A6E22E", "R12: the shader uses the same key colours + 0.02 tolerance");
+  const codes = C.COUNTRIES.map((c: any) => c.code);
+  ok(C.COUNTRIES.length >= 249 && new Set(codes).size === codes.length && codes.includes("IN") && codes.includes("AE"), "R12: ≥ 249 countries, unique codes, IN and AE");
+  ok(C.flagOf("IN") === "🇮🇳" && C.searchCountries("emir")[0].code === "AE" && C.searchCountries("in").some((c: any) => c.code === "IN"), "R12: flag of IN is 🇮🇳; search by name or code");
+  const imgs = path.resolve(__dirname, "../../../assets/images");
+  ok(L.LOOK_KEYS.every((k: string) => ["player_", "chip_", "portrait_player_"].every((p) => fs.existsSync(path.join(imgs, `${p}${k}.png`)))), "R12: every body × skin has a sheet, chip and portrait");
+  const bar = fs.readFileSync(path.resolve(__dirname, "../../ui/DestinationBar.tsx"), "utf8");
+  ok(bar.includes('"/choose-player?from=locker"') && !bar.includes("coming soon"), "R12: the Locker tab is active (opens Your player)");
+}
+
+// Release 12 Part C: bottom bar, court data.
+{
+  const eq = (a: unknown, b: unknown, m: string) => ok(JSON.stringify(a) === JSON.stringify(b), `${m} (got ${JSON.stringify(a)})`);
+  const fs = require("fs") as typeof import("fs");
+  const path = require("path") as typeof import("path");
+  const bar = fs.readFileSync(path.resolve(__dirname, "../../ui/DestinationBar.tsx"), "utf8");
+  const items = [...bar.matchAll(/\{ key: "(\w+)", label: "(\w+)", icon: "([\w-]+)"(?:, path: "([^"]+)")? \}/g)].map((m) => `${m[2]}:${m[3]}:${m[4] ?? ""}`);
+  eq(items, ["Team:people:/team", "Career:trophy:/career", "Home:home:/", "Passport:map:/passport", "Locker:shirt:"], "R12: bar order + icons (Team · Career · Home · Passport · Locker), Records left the bar");
+  ok(!bar.includes("locked") && bar.includes("/choose-player?from=locker"), "R12: Locker is active");
+  const E = require("../meta/economyConfig");
+  ok(E.COURT_ORDER.length === 6 && E.COURT_ORDER.every((c: string) => typeof E.COURT_WITTY[c] === "string" && E.COURT_WITTY[c].length > 10), "R12: every court has a witty line");
+  eq(Object.entries(E.COURT_TROPHY).map(([c, t]) => `${c}:${t}`), ["bandra_garden:community", "mumbai_local:local", "mahabaleshwar:tour", "maharashtra_night:district"], "R12: trophies sit on the four courts listed");
+  ok(E.STAGE_NAMES.community === "Community Cup" && E.STAGE_NAMES.local === "Mumbai Local Series" && E.STAGE_NAMES.tour === "Maharashtra Tour" && E.STAGE_NAMES.district === "Maharashtra Championship", "R12: trophy names by STAGE_NAMES");
+}
+
+// Release 12 Part D: QT the rival in Match 12; Matches 1–11 unchanged.
+{
+  const E = require("../meta/economyConfig");
+  const before = ["rival_man1_ban,rival_woman1_ban", "rival_upsi_front,rival_man2_dad", "rival_man1_col,rival_man2_col", "rival_woman1_and,rival_woman2_and", "rival_matz_front,rival_woman2_juh", "rival_man2_wor,rival_woman1_wor", "rival_man1_nas,rival_woman2_nas", "rival_man2_tri,rival_woman1_tri", "rival_man1_sat,rival_man2_sat", "rival_woman1_pan,rival_woman2_pan", "rival_man1_pun,rival_woman1_pun"];
+  ok(E.CAREER_MATCHES.slice(0, 11).every((m: any, i: number) => m.looks.join() === before[i]), "R12: Matches 1–11 looks unchanged");
+  const m12 = E.CAREER_MATCHES[11];
+  ok(m12.looks[0] === "rival_qt_front" && m12.looks[1] === "rival_man2_gat" && m12.ai.join() === "PRO,PRO" && m12.personalities.join() === "AGGRESSIVE,TACTICAL" && m12.rival === "Gateway Champs", "R12: Match 12 slot 0 is rival_qt_front; team / difficulty / personalities unchanged");
+  const fs = require("fs") as typeof import("fs");
+  const path = require("path") as typeof import("path");
+  ok(!fs.readFileSync(path.resolve(__dirname, "../meta/economyConfig.ts"), "utf8").includes("stand-in"), "R12: stand-in comment removed");
+  const q = E.PARTNERS.qt;
+  ok(q.name === "QT" && q.archetype === "Tactician" && q.personality === "TACTICAL" && q.color === "#B08D2F" && q.tier === "Rookie", "R12: PARTNERS.qt");
+  ok(E.MATCH_TALK[10].length === 7 && E.MATCH_TALK[10][5].speaker === "Q" && E.MATCH_TALK[12].map((l: any) => l.speaker).join("") === "QYPQY", "R12: Match 10 / 12 talk lines");
 }
 
 export function report() {

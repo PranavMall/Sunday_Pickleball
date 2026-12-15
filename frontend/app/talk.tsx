@@ -37,7 +37,8 @@ export default function Talk() {
     const partner: DialogueSpeaker = { name: p.name.toUpperCase(), color: p.color, portraitId: p.id };
     const name = identity?.playerName ?? "You";
     const you: DialogueSpeaker = { name: name.toUpperCase(), color: PLAYER_BADGE_COLOR };
-    return (MATCH_TALK[m.number] ?? []).map((l) => ({ speaker: l.speaker === "R" ? rival : l.speaker === "P" ? partner : you, text: l.text }));
+    const qt: DialogueSpeaker = { name: "QT", color: PARTNERS.qt.color, face: FACES.face_qt };
+    return (MATCH_TALK[m.number] ?? []).map((l) => ({ speaker: l.speaker === "Q" ? qt : l.speaker === "R" ? rival : l.speaker === "P" ? partner : you, text: l.text }));
   }, [m, save, identity]);
 
   const start = () => {

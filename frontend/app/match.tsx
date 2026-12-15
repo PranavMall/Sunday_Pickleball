@@ -24,7 +24,7 @@ import { logMatchResult } from "@/src/game/services/matchLog";
 import { initMeta, meta } from "@/src/game/meta";
 import { newMatchId, type MatchOutcome } from "@/src/game/meta/metaStore";
 import { nextGoal } from "@/src/game/meta/goals";
-import { careerMatch, COURT_NAMES, PARTNERS, STAGE_NAMES, type CourtId, type PartnerId } from "@/src/game/meta/economyConfig";
+import { AFTER_WIN_TALK, CAREER_MATCH_IDS, careerMatch, COURT_NAMES, PARTNERS, QT_COURTSIDE_MATCH, STAGE_NAMES, type CourtId, type PartnerId } from "@/src/game/meta/economyConfig";
 import { shareMessage } from "@/src/game/meta/share";
 import { trophiesWon } from "@/src/game/meta/trophies";
 import { careerMatchLabel } from "@/src/game/meta/goals";
@@ -38,6 +38,8 @@ import { KB_SIZE, KitchenButton, LobButton, SmashButton } from "@/src/ui/Tactica
 import { To15Pill } from "@/src/game/meta/to15";
 import { LESSON_IDS, SMASH_ARMED_LINE, SMASH_FREEZE_LINE, TutorialRun, tutorialEvents, type LessonId, type TutorialFrom } from "@/src/game/meta/tutorial";
 import { TutorialLayer } from "@/src/ui/TutorialLayer";
+import { humanLookOf } from "@/src/game/meta/playerLook";
+import { FACES } from "@/src/game/render/sprites";
 import { TutorialFinish } from "@/src/ui/TutorialFinish";
 
 // END SEQUENCE (END_SEQ_S, spriteAnim): render-only time between game over and
@@ -226,9 +228,11 @@ export default function Match() {
   const spriteAnim = useMemo(() => new NearSpriteAnimator(), [sim]);
   const farAnim = useMemo(() => new FarSpriteAnimator(), [sim]);
   const [spritesOn, setSpritesOn] = useState(true); // DEV A/B switch (pause menu)
+  // R12: you are your chosen body in your shirt colour (read once per match).
+  const humanLook = useMemo(() => humanLookOf(meta.loaded ? meta.doc.player : null), [sim]);
   const spriteProps = useMemo(
-    () => ({ anim: spriteAnim, farAnim, partnerId: match.setup.partnerId, rivalLooks: match.setup.rivalLooks, humanSlot, on: spritesOn }),
-    [spriteAnim, farAnim, match.setup.partnerId, match.setup.rivalLooks, humanSlot, spritesOn],
+    () => ({ anim: spriteAnim, farAnim, partnerId: match.setup.partnerId, rivalLooks: match.setup.rivalLooks, humanSlot, on: spritesOn, playerLook: humanLook, courtside: match.setup.careerId === CAREER_MATCH_IDS[QT_COURTSIDE_MATCH - 1] }),
+    [spriteAnim, farAnim, match.setup.partnerId, match.setup.rivalLooks, humanSlot, spritesOn, humanLook, match.setup.careerId],
   );
   const projector = useMemo(() => {
     perf.current.projBuilds++;
@@ -584,6 +588,8 @@ export default function Match() {
   const gameOver = sim.phase === "game_over";
   gameOverRef.current = gameOver;
   const nearWon = sim.winner === "near";
+  // QT after a first-clear win of Match 10 (result screen) / Match 12 (with the signing card).
+  const afterTalk = outcome?.firstClear && nearWon && match.setup.careerId ? AFTER_WIN_TALK[careerMatch(match.setup.careerId).number]?.text ?? null : null;
   const letBounceCue = !paused && !gameOver && sim.humanMustLetBounce();
   const smashCue = !paused && !gameOver && !letBounceCue ? sim.humanSmashCuePhase() : null;
   const dinkCue = !paused && !gameOver && !letBounceCue && !smashCue && sim.humanInDinkRange();
@@ -828,6 +834,15 @@ export default function Match() {
       {gameOver && !seqDone && (
         <Pressable style={styles.skipLayer} onPress={() => (skipSeq.current = true)} testID="end-sequence-skip" accessibilityLabel="Skip" />
       )}
+      {gameOver && seqDone && afterTalk ? (
+        <View style={[styles.qtBubble, { top: insets.top + 8 }]} pointerEvents="none" testID="qt-after-talk">
+          <Image source={FACES.face_qt} style={styles.qtFace} contentFit="cover" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.qtName}>QT</Text>
+            <Text style={styles.qtText}>{afterTalk}</Text>
+          </View>
+        </View>
+      ) : null}
       {gameOver && seqDone && outcome && popIndex < outcome.moments.length && (
         <Celebration
           moments={outcome.moments}
@@ -993,6 +1008,10 @@ const useStyles = makeStyles((c) => ({
   tacticalRow: { position: "absolute", right: KB_RIGHT, flexDirection: "row", gap: KB_GAP },
   freezeDim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.6)" },
   freezeSmash: { position: "absolute" },
+  qtBubble: { position: "absolute", left: 16, right: 16, flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#FBF4E2", borderRadius: 16, padding: 10, borderWidth: 1, borderColor: "#E2D6B8", zIndex: 20, elevation: 20 },
+  qtFace: { width: 48, height: 48, borderRadius: 24, backgroundColor: "#B08D2F" },
+  qtName: { color: "#1F2A22", fontSize: 12, fontWeight: "900", letterSpacing: 1 },
+  qtText: { color: "#1F2A22", fontSize: 15, fontWeight: "600" },
   tutBubble: { position: "absolute", left: 16, right: 16, backgroundColor: "#FBF4E2", borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderColor: "#E2D6B8" },
   tutBubbleText: { color: "#2A2A22", fontSize: 17, fontWeight: "800", textAlign: "center" },
   smashCue: { position: "absolute", alignSelf: "center", backgroundColor: "rgba(214,96,60,0.95)", borderRadius: 14, paddingHorizontal: 14, paddingVertical: 5 },

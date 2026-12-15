@@ -69,16 +69,25 @@ function InboxBody({ save, onChange, onClose }: { save: SaveDoc | null; onChange
 }
 
 // Stats (Records → Stats tab).
-export function StatsBody({ save }: { save: SaveDoc | null }) {
-  const [log, setLog] = useState<MatchResultRecord[] | null>(null);
-  useEffect(() => {
-    getMatchResults().then(setLog);
-  }, []);
+// Career W–L, win rate and longest rally from the match log (Stats + Passport).
+export function statsOf(log: MatchResultRecord[] | null) {
   const career = (log ?? []).filter((r) => r.matchType === "career");
   const wins = career.filter((r) => r.winner === "near").length;
   const losses = career.length - wins;
   const rate = career.length ? Math.round((wins / career.length) * 100) : 0;
   const longest = (log ?? []).reduce((m, r) => Math.max(m, r.rallyStats?.longestRally ?? 0), 0);
+  return { wins, losses, rate, longest };
+}
+export function useMatchLog() {
+  const [log, setLog] = useState<MatchResultRecord[] | null>(null);
+  useEffect(() => {
+    getMatchResults().then(setLog);
+  }, []);
+  return log;
+}
+
+export function StatsBody({ save }: { save: SaveDoc | null }) {
+  const { wins, losses, rate, longest } = statsOf(useMatchLog());
   const partner = partnerOf(save?.activePartnerId);
   const lv = levelView(save?.partners[partner.id]?.growth ?? 0, save?.career.nextMatchId ?? "mumbai.community.01");
   const chem = chemOf(save?.chemistryHalves[`player+${partner.id}`]);

@@ -44,7 +44,7 @@ export default function Career() {
 
   return (
     <DestinationScreen
-      active="passport"
+      active="career"
       testID="career-screen"
       header={<InboxButton save={save} onChange={refresh} />}
     >

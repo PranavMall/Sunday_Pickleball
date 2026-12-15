@@ -7,7 +7,7 @@ import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { QUICK_PLAY_COURT, PLAYER_BADGE_COLOR } from "@/src/game/meta/economyConfig";
-import { DAILY_CODE, DAILY_COLOR, DAILY_REWARD_COINS, DAILY_TEAM, dailyRivalMatch, tierName, timeLeftText, twistFor, weekStrip, wonToday } from "@/src/game/meta/daily";
+import { DAILY_CODE, DAILY_COLOR, DAILY_TEAM, dailyWinCoins, dailyRivalMatch, tierName, timeLeftText, twistFor, weekStrip, wonToday } from "@/src/game/meta/daily";
 import { gameEvents } from "@/src/game/meta/events";
 import { dayKeyOf } from "@/src/game/meta/metaStore";
 import { partnerOf } from "@/src/game/meta/matchSetup";
@@ -102,7 +102,7 @@ export default function Daily() {
               ) : (
                 <>
                   <Text style={styles.rewardMain}>
-                    <Text style={{ fontWeight: "900" }}>+{DAILY_REWARD_COINS} Coins</Text> for your first win today
+                    <Text style={{ fontWeight: "900" }}>+{dailyWinCoins()} Coins</Text> for your first win today
                   </Text>
                   <Text style={styles.sub}>Unlimited retries · doesn't use your Quick Play matches</Text>
                 </>

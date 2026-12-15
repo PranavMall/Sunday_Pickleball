@@ -8,7 +8,7 @@ import { PARTNER_DIFFICULTY } from "../config/ai";
 import { buildMatchConfig, devSinglesConfig, type MatchConfig } from "../config/matchConfig";
 import type { Difficulty } from "../sim/types";
 import { levelView } from "./levels";
-import { CAREER_MATCHES, careerMatch, HUMAN_PRESSURE_MATCHES, partnerBoost, PARTNERS, QUICK_PLAY_COURT, SHORT_FORMAT, STARTER_PARTNER_ID, TRAINING_MODES, type CareerMatchDef, type CourtId, type MatchTwist, type PartnerId } from "./economyConfig";
+import { isCourtId, CAREER_MATCHES, careerMatch, humanPressureMatches, partnerBoost, PARTNERS, QUICK_PLAY_COURT, SHORT_FORMAT, STARTER_PARTNER_ID, TRAINING_MODES, type CareerMatchDef, type CourtId, type MatchTwist, type PartnerId } from "./economyConfig";
 import { dailySetup } from "./daily";
 import { dayKeyOf } from "./metaStore";
 
@@ -19,7 +19,7 @@ export interface LaunchParams {
   difficulty?: string;
   singles?: string;
   careerId?: string;
-  court?: string; // dev-only override
+  court?: string; // Passport play / train here (else the home court)
   from?: string; // tutorial entry (welcome | match1 | home | settings)
   day?: string; // daily: the local day the challenge was started (YYYY-MM-DD)
 }
@@ -86,7 +86,12 @@ export function parseDifficulty(d: string | undefined): Difficulty {
 }
 
 // Route params → setup. Partners come from the save (read once at match build).
-type SetupSave = { activePartnerId: string; trainingPartnerId: string; quickPartnerId?: string; partners?: Record<string, { signed: boolean; growth?: number }>; chemistryHalves?: Record<string, number>; career?: { nextMatchId: string } };
+type SetupSave = { activePartnerId: string; trainingPartnerId: string; quickPartnerId?: string; partners?: Record<string, { signed: boolean; growth?: number }>; chemistryHalves?: Record<string, number>; career?: { nextMatchId: string }; passport?: { homeCourt: string } };
+// Quick Play / Training court: the requested court, else the Passport home court.
+export function courtFor(p: LaunchParams, save: SetupSave | null): CourtId {
+  if (isCourtId(p.court)) return p.court;
+  return isCourtId(save?.passport?.homeCourt) ? save!.passport!.homeCourt as CourtId : QUICK_PLAY_COURT;
+}
 // The partner's engine boost from the save (Level from Growth, Chemistry rounded down).
 export function boostFor(save: SetupSave | null, partnerId: string): number {
   if (!save?.career) return 1;
@@ -106,13 +111,12 @@ export function buildSetup(p: LaunchParams, seed: number, save: SetupSave | null
   if (p.mode === "tutorial") return tutorialSetup(save?.activePartnerId ?? STARTER_PARTNER_ID, seed);
   if (p.mode === "training" || p.mode === "scrimmage") {
     const id = save?.trainingPartnerId ?? STARTER_PARTNER_ID;
-    return trainingSetup(p.mode, id, seed, boostFor(save, id));
+    return trainingSetup(p.mode, id, seed, boostFor(save, id), courtFor(p, save));
   }
-  const devCourt = __DEV__ && p.court === "mumbai_local" ? ("mumbai_local" as CourtId) : undefined;
   // Quick Play partner: its own saved choice, defaulting to the Career partner.
   const qp = save?.quickPartnerId && save.partners?.[save.quickPartnerId]?.signed ? save.quickPartnerId : save?.activePartnerId;
   const qid = qp ?? STARTER_PARTNER_ID;
-  return quickPlaySetup(parseDifficulty(p.difficulty), p.singles === "1", qid, seed, devCourt, boostFor(save, partnerOf(qid).id));
+  return quickPlaySetup(parseDifficulty(p.difficulty), p.singles === "1", qid, seed, courtFor(p, save), boostFor(save, partnerOf(qid).id));
 }
 
 export function nearTeam(partnerId: string, boost = 1) {
@@ -145,7 +149,7 @@ export function careerSetup(m: CareerMatchDef, partnerId: string, seed: number, 
     far: { controllers: ["AI", "AI"], difficulties: [...m.ai], personalities: [...m.personalities], names },
     ...(m.twist?.startingScore ? { startingScore: { ...m.twist.startingScore } } : {}),
     ...(m.twist?.ruleModifiers ? { ruleModifiers: { ...m.twist.ruleModifiers } } : {}),
-    ...(HUMAN_PRESSURE_MATCHES.includes(m.id) ? { humanRallyPressure: true } : {}),
+    ...(humanPressureMatches().includes(m.id) ? { humanRallyPressure: true } : {}),
   });
   return { mode: "career", config, rivalCode: m.code, rivalName: m.rival, label: m.id, partnerId: partnerOf(partnerId).id, careerId: m.id, rivalLooks: careerLooks(m, signed), twist: m.twist };
 }
@@ -168,13 +172,13 @@ export function talkRival(m: CareerMatchDef, signed: (id: string) => boolean): {
 }
 
 // Training / Scrimmage: training partner vs drill / sparring pair, first to 7 win by 2.
-export function trainingSetup(mode: "training" | "scrimmage", partnerId: string, seed: number, boost = 1): MatchSetup {
+export function trainingSetup(mode: "training" | "scrimmage", partnerId: string, seed: number, boost = 1, court: CourtId = QUICK_PLAY_COURT): MatchSetup {
   const t = TRAINING_MODES[mode];
   const config = buildMatchConfig({
     seed,
     format: "doubles",
     matchType: mode,
-    court: QUICK_PLAY_COURT,
+    court,
     near: nearTeam(partnerId, boost),
     far: { controllers: ["AI", "AI"], difficulties: [...t.ai], personalities: [...t.personalities], names: ["Drill", "Drill"] },
     ruleModifiers: { ...SHORT_FORMAT },

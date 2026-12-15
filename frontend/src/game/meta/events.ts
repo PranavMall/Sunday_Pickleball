@@ -32,7 +32,9 @@ export const gameEvents = {
       slow_pct: p.frames > 0 ? Math.round((p.slowFrames / p.frames) * 100) : 0,
       frames: p.frames,
     }),
-  share: (from: "result" | "cabinet") => analytics.track("share", { from }),
+  share: (from: "result" | "cabinet" | "passport") => analytics.track("share", { from }),
+  playerChosen: (p: { body: string; skin: string; shirt: string; country: string; from: "first" | "existing" | "locker"; random: boolean }) =>
+    analytics.track("player_chosen", { body: p.body, skin: p.skin, shirt: p.shirt, country: p.country, from: p.from, random: p.random ? 1 : 0 }),
   dailyView: (twist: string) => analytics.track("daily_view", { twist }),
   dailyStart: (twist: string) => analytics.track("daily_start", { twist }),
   dailyWin: (twist: string, tries: number, firstToday: boolean) => analytics.track("daily_win", { twist, tries, first_today: firstToday ? 1 : 0 }),

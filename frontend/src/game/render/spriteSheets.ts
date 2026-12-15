@@ -9,12 +9,15 @@ import { Skia, type SkImage } from "@shopify/react-native-skia";
 import { useEffect, useMemo, useState } from "react";
 
 import { SheetCache } from "./sheetCache";
+import { PLAYER_SHEETS } from "./playerAssets";
 import { CHARACTER_SHEETS, RIVAL_SHEETS, sheetPrefetch, spriteLoadStatus } from "./sprites";
 
-const modOf = (id: string | undefined): number | undefined => (id ? CHARACTER_SHEETS[id] ?? RIVAL_SHEETS[id] : undefined);
+// "player_<body>_<skin>" → the human's sheet (R12); otherwise character / rival ids.
+const modOf = (id: string | undefined): number | undefined => (id ? (id.startsWith("player_") ? PLAYER_SHEETS[id.slice(7)] : undefined) ?? CHARACTER_SHEETS[id] ?? RIVAL_SHEETS[id] : undefined);
 const modsOf = (ids: (string | undefined)[]) => ids.map(modOf).filter((m): m is number => m !== undefined);
 
-const sheets = new SheetCache<SkImage>(async (mod) => {
+// Bundled image module → SkImage (also used by the UI's KeyImage).
+export async function decodeModule(mod: number): Promise<SkImage> {
   const asset = Asset.fromModule(mod);
   await asset.downloadAsync();
   const uri = asset.localUri ?? asset.uri;
@@ -23,7 +26,8 @@ const sheets = new SheetCache<SkImage>(async (mod) => {
   const img = Skia.Image.MakeImageFromEncoded(data);
   if (!img) throw new Error(`decode failed (${uri.split("/").pop()})`);
   return img;
-});
+}
+const sheets = new SheetCache<SkImage>(decodeModule);
 
 // NEXT MATCH offered: warm the next match's rival sheets.
 export function prefetchSheets(ids: (string | undefined)[]) {
