@@ -14,8 +14,6 @@ config.cacheStores = [
 // The browser-only Skia loader (used by CourtRenderer's web path for the Emergent preview)
 // pulls in CanvasKit, which needs Node's "fs". Phones never run that path, so give
 // Android / iOS an empty module instead; the web preview is unchanged.
-// (Since R12 only CourtRenderer.web.tsx imports it, so phones never reach it; this
-// rule stays as a guard in case a future import slips into shared code.)
 const defaultResolve = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (platform !== "web" && moduleName === "@shopify/react-native-skia/lib/module/web") {
